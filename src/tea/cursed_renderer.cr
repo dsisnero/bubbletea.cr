@@ -343,9 +343,10 @@ module Tea
       {0, ex}
     end
 
-    # flush flushes the renderer's buffer to the output
+    # flush flushes the renderer's buffer to the output. Returns whether there
+    # was anything to draw, plus any error.
     # Implements renderer interface
-    def flush(closing : Bool) : Exception?
+    def flush(closing : Bool) : Tuple(Bool, Exception?)
       @mutex.synchronize do
         view = @view
         last_view = @last_view
@@ -365,7 +366,8 @@ module Tea
         end
 
         if !@starting && !closing && !@pending_erase && last_view && view_equals(last_view, view) && frame_area == @cellbuf.bounds
-          return
+          # No changes, nothing to do.
+          next({false, nil})
         end
 
         @starting = false
@@ -577,10 +579,12 @@ module Tea
         end
 
         @last_view = view
-        nil
+        {true, nil}
       end
     rescue ex
-      ex
+      # A failure mid-frame may have written part of the frame; report it as
+      # work done so the caller doesn't park the ticker on an error.
+      {true, ex}
     end
 
     # render renders a frame to the output

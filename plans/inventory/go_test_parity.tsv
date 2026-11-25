@@ -34,9 +34,9 @@ quit_lifecycle_test.go::test::TestProgramQuitDuringInitialization	missing	-	new 
 quit_lifecycle_test.go::test::TestProgramQuitRespectsFilter	missing	-	new in v2.1.2
 quit_lifecycle_test.go::test::TestProgramQuitUnstarted	missing	-	new in v2.1.2
 quit_lifecycle_test.go::test::TestProgramSendBeforeRunStillWaits	missing	-	new in v2.1.2
-renderer_park_test.go::test::TestRendererQuitWhileParked	missing	-	new in v2.1.2
-renderer_park_test.go::test::TestRendererStopsTickingWhenIdle	missing	-	new in v2.1.2
-renderer_park_test.go::test::TestRendererWakes	missing	-	new in v2.1.2
+renderer_park_test.go::test::TestRendererQuitWhileParked	ported	spec/renderer_park_spec.cr	park/idle frame ticker
+renderer_park_test.go::test::TestRendererStopsTickingWhenIdle	ported	spec/renderer_park_spec.cr	park/idle frame ticker
+renderer_park_test.go::test::TestRendererWakes	ported	spec/renderer_park_spec.cr	park/idle frame ticker
 screen_test.go::test::TestClearMsg	ported	spec/screen_spec.cr	TestClearMsg sequence coverage
 screen_test.go::test::TestIsPlausibleWindowSize	missing	-	new in v2.1.2
 screen_test.go::test::TestViewModel	ported	spec/screen_spec.cr	view construction parity

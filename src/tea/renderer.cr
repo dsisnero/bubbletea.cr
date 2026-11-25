@@ -18,8 +18,10 @@ module Tea
     # Render a frame to the output
     abstract def render(view : View)
 
-    # Flush the renderer's buffer to the output
-    abstract def flush(closing : Bool) : Exception?
+    # Flush the renderer's buffer to the output. Returns whether there was
+    # anything to draw, so the caller can tell an idle screen from an active
+    # one, plus any error.
+    abstract def flush(closing : Bool) : Tuple(Bool, Exception?)
 
     # Reset the renderer's state to its initial state
     abstract def reset

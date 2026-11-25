@@ -47,13 +47,13 @@ describe Tea::CursedRenderer do
     view = Tea::View.new("hello")
     view.program_status = working
     renderer.render(view)
-    renderer.flush(false).should be_nil
+    renderer.flush(false)[1].should be_nil
     output.to_s.should contain(Ansi.set_program_status(working))
 
     # Unchanged status is not written again.
     output.clear
     renderer.render(view)
-    renderer.flush(false).should be_nil
+    renderer.flush(false)[1].should be_nil
     output.to_s.should_not contain("7501")
 
     # Changed message is written.
@@ -66,7 +66,7 @@ describe Tea::CursedRenderer do
     changed_view.program_status = changed
     output.clear
     renderer.render(changed_view)
-    renderer.flush(false).should be_nil
+    renderer.flush(false)[1].should be_nil
     output.to_s.should contain(Ansi.set_program_status(changed))
 
     # Switching to a child record clears the root and sets the child.
@@ -79,7 +79,7 @@ describe Tea::CursedRenderer do
     child_view.program_status = child
     output.clear
     renderer.render(child_view)
-    renderer.flush(false).should be_nil
+    renderer.flush(false)[1].should be_nil
     got = output.to_s
     got.should_not contain(Ansi.clear_program_status_id("job"))
     assert_status_in_order(got,
@@ -90,7 +90,7 @@ describe Tea::CursedRenderer do
     # Removing the status clears the child record.
     output.clear
     renderer.render(Tea::View.new("hello"))
-    renderer.flush(false).should be_nil
+    renderer.flush(false)[1].should be_nil
     output.to_s.should contain(Ansi.clear_program_status_id("job"))
 
     # Invalid ids are not written.
@@ -101,7 +101,7 @@ describe Tea::CursedRenderer do
       id: "bad id",
     )
     renderer.render(invalid_view)
-    renderer.flush(false).should be_nil
+    renderer.flush(false)[1].should be_nil
     output.to_s.should_not contain("7501")
 
     # Done status stays in place on close.
@@ -109,7 +109,7 @@ describe Tea::CursedRenderer do
     done_view = Tea::View.new("hello")
     done_view.program_status = done
     renderer.render(done_view)
-    renderer.flush(false).should be_nil
+    renderer.flush(false)[1].should be_nil
     output.clear
     renderer.close.should be_nil
     output.to_s.should_not contain("7501")
@@ -117,7 +117,7 @@ describe Tea::CursedRenderer do
     # Resuming re-sends the last status.
     output.clear
     renderer.start
-    renderer.flush(false).should be_nil
+    renderer.flush(false)[1].should be_nil
     output.to_s.should contain(Ansi.set_program_status(done))
   end
 end

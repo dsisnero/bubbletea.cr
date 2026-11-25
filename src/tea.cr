@@ -355,10 +355,17 @@ module Tea
 
     # Color profile override (nil = auto-detect from renderer/terminal)
     property profile : Ultraviolet::ColorProfile? = nil
-    @renderer : Renderer? = nil
+
+    # The renderer. Go keeps this unexported and its own tests set it to
+    # instrument the frame ticker; the setter exists for the same reason.
+    property renderer : Renderer? = nil
     @logger : Ultraviolet::Logger? = nil
     @renderer_done : Channel(Nil)? = nil
     @renderer_exited : Channel(Nil)? = nil
+
+    # Wakes the renderer when it has stopped ticking because nothing was
+    # changing. See #start_renderer.
+    @renderer_wake = Channel(Nil).new(1)
 
     def initialize(@initial_model : Model? = nil)
     end
@@ -882,6 +889,7 @@ module Tea
       @mutex.synchronize do
         @output_buf << sequence
       end
+      wake_renderer
     end
 
     # ExecuteQuery writes a terminal query to the output buffer. Queries expect
@@ -1020,23 +1028,37 @@ module Tea
         view.report_focus = true if @startup_report_focus
         view.disable_bracketed_paste = false if @startup_bracketed_paste
         renderer.render(view)
+        wake_renderer
+      end
+    end
+
+    # wake_renderer restarts the renderer's ticker if it was stopped because
+    # nothing was changing. It never blocks.
+    private def wake_renderer
+      select
+      when @renderer_wake.send(nil)
+      else
       end
     end
 
     private def init_renderer
-      if @disable_renderer
-        @renderer = NilRenderer.new
-      else
-        width = @width > 0 ? @width : 80
-        height = @height > 0 ? @height : 24
-        output = @output || STDOUT
-        cursed = CursedRenderer.new(output, @env, width, height)
-        # Go parity: set cursor movement optimizations from termios support.
-        cursed.set_optimizations(@use_hard_tabs, @use_backspace, {% if flag?(:unix) %} @tty_input.nil? {% else %} false {% end %})
-        # With input disabled, keyboard enhancement queries would leak their
-        # terminal responses after the program exits.
-        cursed.no_input = @disable_input
-        @renderer = cursed
+      # Go only builds a renderer when none is set, so a caller (or a test) can
+      # supply its own before Run.
+      if @renderer.nil?
+        if @disable_renderer
+          @renderer = NilRenderer.new
+        else
+          width = @width > 0 ? @width : 80
+          height = @height > 0 ? @height : 24
+          output = @output || STDOUT
+          cursed = CursedRenderer.new(output, @env, width, height)
+          # Go parity: set cursor movement optimizations from termios support.
+          cursed.set_optimizations(@use_hard_tabs, @use_backspace, {% if flag?(:unix) %} @tty_input.nil? {% else %} false {% end %})
+          # With input disabled, keyboard enhancement queries would leak their
+          # terminal responses after the program exits.
+          cursed.no_input = @disable_input
+          @renderer = cursed
+        end
       end
       if @profile.nil?
         output = @output || STDOUT
@@ -1056,12 +1078,14 @@ module Tea
       done = Channel(Nil).new(1)
       @renderer_done = done
       # Go's stopRenderer blocks until the renderer goroutine has taken the
-      # `rendererDone` send (tea.go:1474), so a tick in flight can never flush a
+      # `rendererDone` send (tea.go:1536), so a tick in flight can never flush a
       # frame or queued output after `renderer.close` has written the epilogue.
       # Our send is buffered, so it pairs with this exit signal instead.
       exited = Channel(Nil).new(1)
       @renderer_exited = exited
       interval = (1.0 / @fps).seconds
+      # Stop ticking after about half a second of frames with nothing to draw.
+      idle_frames = {@fps // 2, 1}.max
 
       renderer.start
 
@@ -1070,26 +1094,53 @@ module Tea
         # tick does not push the next tick back, and missed ticks are dropped
         # rather than replayed. A plain `timeout(interval)` loop drifts by the
         # work time, which changed the number of repaints an example emits.
+        # Each run of the renderer gets its own deadline, so a fiber that is
+        # still exiting cannot reschedule the next one.
         next_flush = Time.instant + interval
+        idle = 0       # consecutive frames with nothing to draw
+        parked = false # whether the ticker is stopped
+        last = Time.instant
 
         begin
           loop do
-            now = Time.instant
-            wait = next_flush - now
-            wait = 0.seconds if wait.negative?
-
-            select
-            when done.receive
-              break
-            when timeout(wait)
-              flush
-              renderer.flush(false)
-
-              next_flush += interval
+            if parked
+              # Nothing is changing: sleep until something wakes us.
+              select
+              when done.receive
+                break
+              when @renderer_wake.receive
+                # Resume on the same frame boundaries as if the ticker had
+                # never stopped, so frames are drawn exactly when they would
+                # have been.
+                parked = false
+                next_flush = next_tick_after(last, interval)
+              end
+            else
               now = Time.instant
-              if next_flush <= now
-                # Behind schedule: reschedule from now and drop the missed ticks.
-                next_flush = now + interval
+              wait = next_flush - now
+              wait = 0.seconds if wait.negative?
+
+              select
+              when done.receive
+                break
+              when @renderer_wake.receive
+                # Already ticking; the next frame will pick the work up.
+                next
+              when timeout(wait)
+                last = next_flush
+
+                # Nothing is changing for long enough: stop waking up every
+                # frame until there is something to draw, see #wake_renderer.
+                idle = render_tick(renderer, idle)
+                parked = true if idle >= idle_frames
+
+                next_flush += interval
+                now = Time.instant
+                if next_flush <= now
+                  # Behind schedule: reschedule from now and drop the missed
+                  # ticks, as Go's ticker does.
+                  next_flush = now + interval
+                end
               end
             end
           end
@@ -1097,6 +1148,25 @@ module Tea
           exited.send(nil) rescue nil
         end
       end
+    end
+
+    # render_tick writes the program's queued output and the renderer's pending
+    # frame, and returns the number of consecutive frames with nothing drawn.
+    private def render_tick(renderer : Renderer, idle : Int32) : Int32
+      flush
+      drew, _err = renderer.flush(false)
+      drew ? 0 : idle + 1
+    end
+
+    # next_tick_after returns the first frame boundary after now, given that the
+    # ticker last fired at +last+. Go expresses this as
+    # `Reset(framerate - time.Since(last)%framerate)`.
+    private def next_tick_after(last : Time::Instant, interval : Time::Span) : Time::Instant
+      now = Time.instant
+      frame_ns = interval.total_nanoseconds
+      elapsed_ns = (now - last).total_nanoseconds
+      remainder = frame_ns > 0 ? elapsed_ns % frame_ns : 0_i64
+      now + (frame_ns - remainder).nanoseconds
     end
 
     private def stop_renderer(kill : Bool)

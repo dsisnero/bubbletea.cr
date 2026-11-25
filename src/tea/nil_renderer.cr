@@ -27,10 +27,11 @@ module Tea
       # No operation
     end
 
-    # Flush the renderer's buffer to the output - no-op
+    # Flush the renderer's buffer to the output - no-op. A nil renderer never
+    # draws anything, so it always reports an idle frame.
     # Implements renderer interface
-    def flush(closing : Bool) : Exception?
-      nil
+    def flush(closing : Bool) : Tuple(Bool, Exception?)
+      {false, nil}
     end
 
     # Reset the renderer's state to its initial state - no-op

@@ -13,7 +13,7 @@ end
 
 private def render_and_flush(renderer : Tea::CursedRenderer, view : Tea::View) : Nil
   renderer.render(view)
-  if err = renderer.flush(false)
+  if err = renderer.flush(false)[1]
     raise err
   end
 end
