@@ -241,6 +241,17 @@ views`), and `textinputs` is green.
   `goldens/go.mod` now replaces both pinned Go modules, and
   `python3 goldens/generate.py <name>` run twice is the cheapest staleness
   check.
+- All 67 TUI goldens now regenerate through that one entry point (verified by
+  running the whole set twice). Three needed mapping, because a spec may read a
+  golden that is not `<name>.go.golden` or a harness may take an argument:
+  `tabs` writes `tabs_arrows.go.golden`, `table_arrows_esc` runs
+  `go run ./table arrows`, and `pipe_no_input.go.golden` stays an explicit
+  exception (it is the example's own no-stdin message, not a TUI capture).
+  Two known nondeterminism sources: `textarea` differs on every Go run, and
+  `file_picker`'s first frame can flip to "Bummer. No Files Found." under load
+  (the picker races its directory read against the first render) — it
+  reproduced the committed bytes on five consecutive runs, and its spec passed
+  five times, but the race is real.
 
 ## Feature Roadmap
 
