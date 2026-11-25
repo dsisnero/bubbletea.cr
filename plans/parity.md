@@ -149,8 +149,10 @@ the v2 control-sequence fixture was re-derived from Go.
      steps back) and `space` (high-volume styled block redraw stream drifts in
      the renderer/lipgloss path) — upstream renderer work, each recording that
      the visible frame is identical. `space`'s golden is likewise pre-v2.2.2.
-   - `spec/canvas_spec.cr` — the teatest-based spec needs `-Dpreview_mt
-     -Dexecution_context` *and* the `teatest` dev shard, which is not declared.
+   - `spec/canvas_spec.cr` — the teatest-style spec is opt-in behind
+     `-Dteatest` because the `teatest` dev shard is not declared in `shard.yml`,
+     and it has no checked-in fixture (`spec/testdata/golden/canvas.golden`).
+     It needs no multi-threading flag: current Crystal runs fibers without one.
      The golden-based `spec/canvas_parity_spec.cr` already passes, so this is
      optional coverage — do not confuse the two.
 2. **`glamour`** — the last upstream example; it needs the `glamour` shard, which
