@@ -165,8 +165,9 @@ the v2 control-sequence fixture was re-derived from Go.
    to this repository's `HEAD`, run `crystal spec`.
 4. **Re-derive the control-sequence fixture if either pin moves** —
    `spec/parity/v2_control_sequences_spec.cr` was verified against
-   `vendor/bubbletea` `f9df43c` with ultraviolet `6b8d4ba` and `8ecbcf0`; the
-   spec records the recipe.
+   `vendor/bubbletea` `f9df43c` with ultraviolet `6b8d4ba` and `8ecbcf0`, and
+   re-verified after the shard bump to ultraviolet `1.1.9` (vendored `8ecbcf0`)
+   and `ansi` `4b19c7b`; the spec records the recipe.
 
 ### Exact pending inventory (6)
 
@@ -231,13 +232,14 @@ views`), and `textinputs` is green.
 
 ### Last known state (2026-11-24)
 
-- Dependencies: `ultraviolet` `1.1.8` (root and submodule; `Terminal` is a
+- Dependencies: `ultraviolet` `1.1.9` (root and submodule; `Terminal` is a
   facade over `TerminalScreen`, which Bubble Tea does not use — its renderer is
   built the way `vendor/bubbletea` `cursed_renderer.go` `reset()` builds it, so
-  patch releases need no renderer change; 1.1.7's style-colour work broke
-  nothing here), `ansi` refreshed to `4625557` (the
-  stale `aa47d48` lock predated `Ansi.each_grapheme_cluster` and failed to
-  compile), `bubbles` pinned to the `v2.2.2` tag (it carries the viewport
+  patch releases need no renderer change), `ansi` at `4b19c7b` (1.1.9 moved
+  the grapheme splitter into `ansi`: Go segments with `uniseg` in the decoder
+  and `uax29` on screen, and the port now calls
+  `Ansi::Grapheme.cluster_end` in both modes; boundaries are unchanged),
+  `bubbles` pinned to the `v2.2.2` tag (it carries the viewport
   highlight and textarea/textinput fixes) with `vendor/bubbles` moved to
   `v2.2.2` to match (see below).
 - `make format` — pass (target now scoped to `src spec`; the submodule's `lib/`
