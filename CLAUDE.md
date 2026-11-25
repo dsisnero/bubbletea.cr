@@ -6,10 +6,12 @@
 > Do not re-derive state from git.
 
 Crystal port of Go's [Bubble Tea](https://github.com/charmbracelet/bubbletea)
-TUI framework, vendored at `vendor/bubbletea` (release `v2.1.0`, commit
-`f9df43c4f2c021d8740a2628d59cd810a862eb98`). Example apps and their parity
-specs live in the `bubbletea-examples` submodule; `vendor/bubbles` (`v2.1.1`)
-is the widget upstream for future ports.
+TUI framework, vendored at `vendor/bubbletea` (release `v2.1.2`, commit
+`38ddf5f58cfb4d14bfe607bcac5af502ab9ed6d6`; the previous baseline was `v2.1.0`).
+Example apps and their parity specs live in the `bubbletea-examples` submodule;
+`vendor/bubbles` (`v2.2.2`) is the widget upstream for future ports.
+`plans/parity.md`'s **Where we are** block is the source of truth for which
+baseline the port itself implements.
 
 ## Commands
 
@@ -146,8 +148,8 @@ port: <feature name>
 - divergences, if any
 - gates: make format / make lint / make test results
 
-Upstream: charmbracelet/bubbletea v2.1.0
-(f9df43c4f2c021d8740a2628d59cd810a862eb98)
+Upstream: charmbracelet/bubbletea v2.1.2
+(38ddf5f58cfb4d14bfe607bcac5af502ab9ed6d6)
 ```
 
 Use `port:` for parity work. Non-porting changes (docs, tooling, CI) use
@@ -161,7 +163,7 @@ Use `port:` for parity work. Non-porting changes (docs, tooling, CI) use
   - Verification: `git submodule status`
   - Update: `git submodule update --init --remote vendor/bubbletea`
 - **Example apps**: `bubbletea-examples` submodule.
-- **Widget upstream**: `vendor/bubbles` at `v2.1.1`.
+- **Widget upstream**: `vendor/bubbles` at `v2.2.2`.
 
 ## Conventions
 

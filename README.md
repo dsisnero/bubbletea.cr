@@ -178,7 +178,7 @@ shards install
 This port tracks the upstream [charmbracelet/bubbletea][upstream] runtime.
 Common UI widgets (text inputs, viewports, spinners, tables, etc.) are in
 the companion [charmbracelet/bubbles][bubbles] library, vendored at
-`vendor/bubbles` (v2.1.1) — porting in progress.
+`vendor/bubbles` (v2.2.2) — porting in progress.
 
 ---
 
@@ -239,9 +239,11 @@ See [Development Guide](docs/development.md) for full setup.
 
 ## Upstream Parity
 
-This port tracks upstream `github.com/charmbracelet/bubbletea` at **v2.1.0**
-(revision `f9df43c`). See [Porting Parity](docs/porting-parity.md) for the
-current inventory and drift checks.
+This port tracks upstream `github.com/charmbracelet/bubbletea` at **v2.1.2**
+(revision `38ddf5f`; previous baseline `v2.1.0` `f9df43c`). The port itself is
+still v2.1.0 behaviour — [plans/bubbletea-v2.1.2-update.md](plans/bubbletea-v2.1.2-update.md)
+carries the work to close that gap. See [Porting Parity](docs/porting-parity.md)
+for the current inventory and drift checks.
 
 ## Contributing
 
