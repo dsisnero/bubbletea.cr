@@ -4,6 +4,48 @@ All notable user-facing changes to this project will be documented in this file.
 
 Changes are grouped by release date and category. Only user-facing changes are included — internal refactors, test updates, and CI changes are omitted.
 
+## [2.1.2] — 2026-11-25 — Upstream parity (v2.1.2)
+
+Upstream Go bubbletea v2.1.0 → v2.1.2. A behaviour release: no exported API was
+added or removed.
+
+### Changed
+
+- The frame ticker parks while the view is unchanged, so an idle program stops
+  repainting on every frame interval and wakes when something changes
+- The renderer skips redraws when the view is unchanged, including empty and
+  tall views, and no longer emits a stale frame when the terminal is resized
+- Lines printed above the view keep their exact width: the height used before
+  the first flush and the active width method now agree, and the line is erased
+  before it is written
+- Unicode mode is restored when the renderer resumes, so alt-screen toggles keep
+  measuring grapheme clusters with the configured width method
+- `Program#run` may be called again after the program has exited, and
+  `Program#quit` before `run` starts is a no-op instead of queueing a message
+  the program is about to need
+- Resize reports with implausible dimensions are ignored instead of resizing
+  the view
+- `exec` clears the view before releasing the terminal
+- `TEA_TRACE` writes go through a file logger that is closed when the run ends,
+  and later writes are dropped instead of raising
+
+### Fixed
+
+- Terminal state is restored after an exception raised while running a `Batch`
+  or `Sequence` command, when initialization fails, and on `run`'s error paths
+- The input TTY files a run opens are closed when it returns, the cancel reader
+  replaced by `restore_terminal` is closed, and a terminal wait with no input
+  no longer blocks
+- Printing after the program exits no longer blocks
+- `kill` issued during startup stops the program instead of racing `run`
+- `Bubbletea::VERSION` reports `2.1.2`; it had been left at `2.0.1`
+
+### Notes
+
+- `Program#send` before `run` delivers the message without blocking: Crystal's
+  channel is buffered where Go's is unbuffered. Delivery — the part the
+  lifecycle behaviour depends on — matches.
+
 ## [2.1.0] — 2026-10-19 — Upstream parity (v2.1.0)
 
 Upstream Go bubbletea v2.0.10 → v2.1.0.

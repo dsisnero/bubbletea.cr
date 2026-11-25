@@ -22,10 +22,10 @@ inventory_dir: "plans/inventory/"
 ## Where we are
 
 **Recently completed:** the whole **v2.1.2 port** (all 24 upstream commits, 28
-new upstream tests) and a full golden regeneration against the new pin. Every
-example except `glamour` is a faithful port with a Go golden, the library suite
-is **195 examples**, and the submodule suite is **85 examples, 0 failures,
-4 pending**.
+new upstream tests), a full golden regeneration against the new pin, and the
+`v2.1.2` release (version, changelog entry, annotated tag). Every example except
+`glamour` is a faithful port with a Go golden, the library suite is **195
+examples**, and the submodule suite is **85 examples, 0 failures, 4 pending**.
 
 **Baseline.** Upstream pin, port, and every golden are now **v2.1.2**
 (`38ddf5f`). Details: [update plan](bubbletea-v2.1.2-update.md) ·
@@ -42,26 +42,22 @@ declarations only — no exported API moved).
   240 `skipped`**; source **336 `mapped` / 237 `skipped`** (573 items); tests
   **62 `ported` / 3 `partial` / 3 `skipped`**, no `missing` rows.
 
-**Current focus:** settle the pending specs that need a screen-level comparator,
-then cut the release.
+**Current focus:** `v2.1.2` is cut (version, changelog and tag); what is left is
+optional coverage and the one example that has no shard.
 
 **Next up (in order):**
 
-1. **Settle the three renderer-dependent spec pendings** — `space`, `textarea`
-   and `focus_blur`. After the v2.1.2 renderer work they still differ only in
-   diff strategy and frame count (`space`, `textarea`; both are also unstable
-   across runs on the Go side) or in one cell under IRM (`focus_blur`, where the
-   visible line matches). Choosing between a tested screen-level comparator and
-   keeping them pending with the recorded reason: keep pending until a shard can
-   parse output.
-2. **`canvas` teatest spec** (optional) — needs the `teatest` dev shard declared
-   and `spec/testdata/golden/canvas.golden`; `canvas_parity_spec.cr` already
-   covers the example, so this is not on the critical path.
-3. **`glamour`** — blocked until a `glamour` Crystal shard exists.
-4. **Tag `v2.1.2`** — v2.1.0 was never tagged, and the release number follows the
-   pinned baseline. Run `make format`, `make lint`, `make test`,
-   `make check-parity`, `make parity-specs`, `make build-examples`, then
-   `crystal spec` in `bubbletea-examples` with `lib/bubbletea` on this `HEAD`.
+1. **`canvas` teatest spec** (optional) — needs the `teatest` dev shard declared
+   and its golden fixture; `canvas_parity_spec.cr` already covers the example, so
+   this is not on the critical path. `spec/testdata/golden` is the wrong location
+   for this spec: `Golden.require_equal("golden/canvas", …)` resolves against the
+   shard's configured dir, and `spec/golden/canvas.golden` is the file it wants
+   (the existing `spec/golden/canvas.go.golden` is the Go byte capture).
+2. **`glamour`** — blocked until a `glamour` Crystal shard exists.
+3. **Re-open the three spec pendings only with a comparator** — `space`,
+   `textarea` and `focus_blur` stay `pending` with their recorded reasons until a
+   shard can parse renderer output; a screen-level comparator must be unit-tested
+   first (CR/LF, cursor motion, `ED`/`EL`/`ECH`/`DCH`/`ICH`, IRM, wide cells).
 
 **Recently completed, with the parts that matter later:**
 - **v2.1.2 port** — renderer parking (`e4d617e`), the redraw decisions
@@ -130,8 +126,8 @@ From the repository root run `make format`, `make lint`, `make test`,
 `make check-parity`, `make parity-specs`, `make build-examples`, and in
 `bubbletea-examples` (with `lib/bubbletea` synced to this repository's `HEAD`)
 `crystal spec` — expect **195 library examples**, **85 example specs, 0 failures,
-4 pending** and every parity gate green. Then start at **Next up** item 1
-(settle the pending specs or cut the release).
+4 pending** and every parity gate green. Then start at **Next up** item 1 (the
+optional `canvas` teatest spec); the release is cut.
 
 ### Known shard bugs (fixed outside this repository)
 
@@ -185,6 +181,9 @@ views`), and `textinputs` is green.
   `bubbles` pinned to the `v2.2.2` tag (it carries the viewport
   highlight and textarea/textinput fixes) with `vendor/bubbles` moved to
   `v2.2.2` to match (see below).
+- Release: annotated tag `v2.1.2`, `shard.yml` version `2.1.2`,
+  `Bubbletea::VERSION` `2.1.2` (it had been left at `2.0.1`), and a `[2.1.2]`
+  changelog entry. `v2.1.0` was never tagged.
 - `make format` — pass (target now scoped to `src spec`; the submodule's `lib/`
   made the previous unscoped run check vendored shards)
 - `make lint` — pass (18 files, 0 findings)
