@@ -44,7 +44,9 @@ class InspectableExecCommand
 
   def run : Nil
     @stdout.try &.puts("ok")
-    raise @failure.not_nil! if @failure
+    if failure = @failure
+      raise failure
+    end
   end
 
   def set_stdin(reader : IO)

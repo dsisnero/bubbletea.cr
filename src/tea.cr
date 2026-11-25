@@ -1063,10 +1063,10 @@ module Tea
         # tick does not push the next tick back, and missed ticks are dropped
         # rather than replayed. A plain `timeout(interval)` loop drifts by the
         # work time, which changed the number of repaints an example emits.
-        next_flush = Time.monotonic + interval
+        next_flush = Time.instant + interval
 
         loop do
-          now = Time.monotonic
+          now = Time.instant
           wait = next_flush - now
           wait = 0.seconds if wait.negative?
 
@@ -1078,7 +1078,7 @@ module Tea
             renderer.flush(false)
 
             next_flush += interval
-            now = Time.monotonic
+            now = Time.instant
             if next_flush <= now
               # Behind schedule: reschedule from now and drop the missed ticks.
               next_flush = now + interval

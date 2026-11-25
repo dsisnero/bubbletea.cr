@@ -152,7 +152,9 @@ the v2 control-sequence fixture was re-derived from Go.
    - `spec/canvas_spec.cr` — the teatest-style spec is opt-in behind
      `-Dteatest` because the `teatest` dev shard is not declared in `shard.yml`,
      and it has no checked-in fixture (`spec/testdata/golden/canvas.golden`).
-     It needs no multi-threading flag: current Crystal runs fibers without one.
+     It needs no build flag: current Crystal runs fibers without one, and
+     parallelism is a runtime call (`Fiber::ExecutionContext.default.resize(n)`)
+     when it is wanted.
      The golden-based `spec/canvas_parity_spec.cr` already passes, so this is
      optional coverage — do not confuse the two.
 2. **`glamour`** — the last upstream example; it needs the `glamour` shard, which
