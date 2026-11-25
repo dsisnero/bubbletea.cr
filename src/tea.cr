@@ -358,6 +358,7 @@ module Tea
     @renderer : Renderer? = nil
     @logger : Ultraviolet::Logger? = nil
     @renderer_done : Channel(Nil)? = nil
+    @renderer_exited : Channel(Nil)? = nil
 
     def initialize(@initial_model : Model? = nil)
     end
@@ -1054,6 +1055,12 @@ module Tea
 
       done = Channel(Nil).new(1)
       @renderer_done = done
+      # Go's stopRenderer blocks until the renderer goroutine has taken the
+      # `rendererDone` send (tea.go:1474), so a tick in flight can never flush a
+      # frame or queued output after `renderer.close` has written the epilogue.
+      # Our send is buffered, so it pairs with this exit signal instead.
+      exited = Channel(Nil).new(1)
+      @renderer_exited = exited
       interval = (1.0 / @fps).seconds
 
       renderer.start
@@ -1065,25 +1072,29 @@ module Tea
         # work time, which changed the number of repaints an example emits.
         next_flush = Time.instant + interval
 
-        loop do
-          now = Time.instant
-          wait = next_flush - now
-          wait = 0.seconds if wait.negative?
-
-          select
-          when done.receive
-            break
-          when timeout(wait)
-            flush
-            renderer.flush(false)
-
-            next_flush += interval
+        begin
+          loop do
             now = Time.instant
-            if next_flush <= now
-              # Behind schedule: reschedule from now and drop the missed ticks.
-              next_flush = now + interval
+            wait = next_flush - now
+            wait = 0.seconds if wait.negative?
+
+            select
+            when done.receive
+              break
+            when timeout(wait)
+              flush
+              renderer.flush(false)
+
+              next_flush += interval
+              now = Time.instant
+              if next_flush <= now
+                # Behind schedule: reschedule from now and drop the missed ticks.
+                next_flush = now + interval
+              end
             end
           end
+        ensure
+          exited.send(nil) rescue nil
         end
       end
     end
@@ -1093,6 +1104,16 @@ module Tea
         if done = @renderer_done
           done.send(nil) rescue nil
           @renderer_done = nil
+        end
+        # Wait for the renderer fiber to actually exit, so flush/close below
+        # cannot interleave with a tick. The timeout only covers a fiber that
+        # already died (its exception is reported via handle_runtime_exception).
+        if exited = @renderer_exited
+          select
+          when exited.receive
+          when timeout(1.second)
+          end
+          @renderer_exited = nil
         end
         renderer.flush(true) unless kill
         renderer.close

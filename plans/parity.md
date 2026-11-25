@@ -61,6 +61,19 @@ with one harness per example — the submodule builds against this repository's
   scripts two fixed-duration job completions with `Init` nil and the
   completion's command dropped, so neither the spinner tick nor a random
   100-998ms pretend process is in play.
+- **teatest's two open reports against this port are settled** — issue 4
+  (control sequences differ from Go's v2 fixtures) is stale: the port now emits
+  byte-identical startup/shutdown sequences to a Go capture of the same program
+  (`bubbletea-examples/goldens/quickquit`), and
+  `spec/startup_shutdown_sequences_spec.cr` pins them. Issue 5 (the capability
+  query's position is scheduling-dependent) is *not* a port bug: Go puts the
+  query wherever its first flush happens, before the frame after a tick or after
+  the epilogue when a program quits first (probe: offset 0 at 20ms, 63 at 0ms).
+  The port now waits for the renderer fiber to exit before its final flush and
+  close, matching Go's unbuffered `rendererDone` rendezvous, so a tick cannot
+  write after the epilogue; the residual `out1 == out2` flakiness is in
+  teatest's test design (fixed by living past one frame or normalising the
+  query).
 - **Two more pendings closed, and `space` had a real bug** — `paginator` and
   `set_terminal_color` match their goldens byte for byte again (the renderer
   fixes from earlier in this stretch closed both), and `space`'s example never
