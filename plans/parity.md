@@ -22,7 +22,7 @@ inventory_dir: "plans/inventory/"
 `math/rand` stream, and the fixes they forced. Every parity golden is generated
 from the pinned Go sources by `bubbletea-examples/goldens` — a small Go module
 with one harness per example — the submodule builds against this repository's
-`HEAD`, and its suite reports 85 examples, 0 failures, 6 pending.
+`HEAD`, and its suite reports 85 examples, 0 failures, 4 pending.
 
 - **Dependencies are current and the oracle matches them**: `ultraviolet`
   **1.1.7** (root and submodule), `bubbles` **v2.2.2** (tag), `vendor/bubbles`
@@ -61,6 +61,17 @@ with one harness per example — the submodule builds against this repository's
   scripts two fixed-duration job completions with `Init` nil and the
   completion's command dropped, so neither the spinner tick nor a random
   100-998ms pretend process is in play.
+- **Two more pendings closed, and `space` had a real bug** — `paginator` and
+  `set_terminal_color` match their goldens byte for byte again (the renderer
+  fixes from earlier in this stretch closed both), and `space`'s example never
+  entered the alt screen because `.tap(&.alt_screen=(true))` did not call the
+  setter; with the setter called explicitly its stream now matches Go through
+  the first block row. The three still-pending specs (`focus_blur`, `space`,
+  `textarea`) differ only in renderer *strategy* — Go inserts a cell under IRM,
+  skips a cell it already drew, or emits more intermediate frames — so closing
+  them needs a screen-level comparison, and no shard has an output parser
+  (ultraviolet parses input, not output). A hand-rolled replay model was tried
+  and dropped: without real terminal wrap semantics it produced wrong screens.
 - **`list_fancy` is ported and green** — the model was already a faithful port
   (the plan's "approximation" note was stale); what was missing was a capture.
   The harness scripts add/choose/delete plus the title, pagination, help and
@@ -169,10 +180,10 @@ the v2 control-sequence fixture was re-derived from Go.
    re-verified after the shard bump to ultraviolet `1.1.9` (vendored `8ecbcf0`)
    and `ansi` `4b19c7b`; the spec records the recipe.
 
-### Exact pending inventory (6)
+### Exact pending inventory (4)
 
-`spec/canvas_spec.cr` (teatest, needs flags + shard) · `focus_blur` · `paginator` ·
-`set_terminal_color` · `space` · `textarea`.
+`spec/canvas_spec.cr` (teatest, needs its shard and fixture) · `focus_blur` ·
+`space` · `textarea`.
 
 Green and worth keeping green: every other example, including the ones this
 stretch unblocked — `pager`, `textinputs`, `dynamic_textarea`, `file_picker`,
@@ -185,7 +196,7 @@ Read this block, then from the repository root run `make format`,
 `make lint`, `make test`, `make check-parity`, `make parity-specs`,
 `make build-examples`, and in `bubbletea-examples` (with `lib/bubbletea` pinned
 to this repository's `HEAD`) `crystal spec` — expect 160 library examples and
-85 example specs, 0 failures, 6 pending. Then start at **Next up** item 1.
+85 example specs, 0 failures, 4 pending. Then start at **Next up** item 1.
 
 Work that must not be done here: `lib/` is patched and released separately, so
 write shard bugs up in `shards_issues/<shard>.<n>.md` instead of editing it
@@ -252,7 +263,7 @@ views`), and `textinputs` is green.
   against this `src/`; the 25 that need the `bubbles` shard are skipped by
   design)
 - `bubbletea-examples` `crystal spec` (with `lib/bubbletea` pinned to this
-  repository's `HEAD`) — pass, 85 examples, 6 pending, 0 failures
+  repository's `HEAD`) — pass, 85 examples, 4 pending, 0 failures
 - Ledgers: port 372 `ported` / 1 `partial` / 240 `skipped` (example programs
   live in the submodule); source 336 `mapped` / 237 `skipped`; tests
   36 `ported` / 1 `partial` / 3 `skipped`
