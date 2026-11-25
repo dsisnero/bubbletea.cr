@@ -15,79 +15,74 @@ inventory_dir: "plans/inventory/"
 - **Upstream**: `github.com/charmbracelet/bubbletea` at `v2.1.2`
 - **Revision**: `38ddf5f58cfb4d14bfe607bcac5af502ab9ed6d6`
 - **Path**: `vendor/bubbletea`
-- **Previous baseline**: `v2.1.0` (`f9df43c`) — what the port itself still
-  implements, and what every golden under `bubbletea-examples/spec/golden/` was
-  captured against ([update plan](bubbletea-v2.1.2-update.md))
+- **Previous baseline**: `v2.1.0` (`f9df43c`) — ported in full, and the
+  baseline the goldens were captured against before the v2.1.2 regeneration
+  ([update plan](bubbletea-v2.1.2-update.md))
 
 ## Where we are
 
-**Recently completed:** the last five example rewrites, Go's `math/rand` stream,
-the pending-spec sweep, and the dependency and baseline work around them. Every
+**Recently completed:** the whole **v2.1.2 port** (all 24 upstream commits, 28
+new upstream tests) and a full golden regeneration against the new pin. Every
 example except `glamour` is a faithful port with a Go golden, the library suite
-is **167 examples**, and the submodule suite is **85 examples, 0 failures, 4
-pending**.
+is **195 examples**, and the submodule suite is **85 examples, 0 failures,
+4 pending**.
 
-**Baseline — read this before anything else.**
-- Upstream pin: **`v2.1.2`** (`38ddf5f`), bumped 2026-11-24 from `v2.1.0`
-  (`f9df43c`). The **port and every golden are still v2.1.0 behaviour**; the
-  suite is green on that combination because both sides agree with each other.
-  Work: [update plan](bubbletea-v2.1.2-update.md) ·
-  [declaration delta](inventory/v2.1.2_delta_symbols.tsv).
+**Baseline.** Upstream pin, port, and every golden are now **v2.1.2**
+(`38ddf5f`). Details: [update plan](bubbletea-v2.1.2-update.md) ·
+[declaration delta](inventory/v2.1.2_delta_symbols.tsv) (unexported
+declarations only — no exported API moved).
+
 - Dependencies: `ultraviolet` **1.1.11**, `ansi` **`bd66c99`** (root and
   submodule; 1.1.9 moved the grapheme splitter into `ansi`, so both of Go's
   segmentation modes go through `Ansi::Grapheme.cluster_end`), `bubbles`
   **v2.2.2** (tag) and `vendor/bubbles` **v2.2.2**. `goldens/go.mod` replaces
   both pinned Go modules, so goldens build from the same widget and runtime
   sources the port tracks.
-- Ledgers (re-based to the new pin): port **372 `ported` / 1 `partial` / 240
-  `skipped`**; source **336 `mapped` / 237 `skipped`** (573 items — v2.1.2 adds no
-  exported API); tests **36 `ported` / 1 `partial` / 3 `skipped` / 28 `missing`**
-  — the 28 are v2.1.2's new upstream tests, to port with the update.
+- Ledgers (all three re-based to `v2.1.2`): port **372 `ported` / 1 `partial` /
+  240 `skipped`**; source **336 `mapped` / 237 `skipped`** (573 items); tests
+  **62 `ported` / 3 `partial` / 3 `skipped`**, no `missing` rows.
 
-**Current focus:** port upstream **v2.1.2**, then settle the three
-renderer-dependent pending specs and cut the release.
+**Current focus:** settle the pending specs that need a screen-level comparator,
+then cut the release.
 
 **Next up (in order):**
 
-1. **Port `v2.1.2`** — [plan](bubbletea-v2.1.2-update.md): 24 commits, no
-   exported API change. Renderer first (`e4d617e` park the ticker while idle,
-   `94d45c8` stale frame on resize, `6b30ecf` view height before the first flush,
-   `4853fda` skip unchanged empty/tall views, `8675fd8` Unicode mode on resume),
-   then lifecycle (`b9e7454`, `55ba0f6`, `5982a61`, `12b7b4d`, `13fb42d`,
-   `56a2fe7`), then exec, logging and the wasip stubs. Port the 28 new upstream
-   tests with the behaviour and flip their `go_test_parity.tsv` rows. Sweep
-   `src/` for each fix before writing it — this port already has its own
-   renderer-deadline and `insert_above` work.
-2. **Regenerate every golden once the renderer lands** —
-   `cd bubbletea-examples/goldens && python3 generate.py <names>`, reviewing each
-   diff. This is the moment `space` and `textarea` may resolve: both differ only
-   in redraw strategy and frame count, which is what `e4d617e`/`94d45c8`/
-   `4853fda` change. Do not regenerate them before the renderer work — the diff
-   would be noise.
-3. **Settle the three renderer-dependent spec pendings** — re-run `space` and
-   `textarea` after step 2; if they still differ, choose between a tested output
-   comparator and keeping them pending with the recorded reason. `focus_blur`
-   needs the comparator or an `ultraviolet` note (Go inserts the missing cell
-   under IRM, this renderer overwrites; the visible line matches).
-4. **`canvas` teatest spec** (optional) — needs the `teatest` dev shard declared
+1. **Settle the three renderer-dependent spec pendings** — `space`, `textarea`
+   and `focus_blur`. After the v2.1.2 renderer work they still differ only in
+   diff strategy and frame count (`space`, `textarea`; both are also unstable
+   across runs on the Go side) or in one cell under IRM (`focus_blur`, where the
+   visible line matches). Choosing between a tested screen-level comparator and
+   keeping them pending with the recorded reason: keep pending until a shard can
+   parse output.
+2. **`canvas` teatest spec** (optional) — needs the `teatest` dev shard declared
    and `spec/testdata/golden/canvas.golden`; `canvas_parity_spec.cr` already
    covers the example, so this is not on the critical path.
-5. **`glamour`** — blocked until a `glamour` Crystal shard exists.
-6. **Tag `v2.1.2`** — v2.1.0 was never tagged, and the release number follows the
+3. **`glamour`** — blocked until a `glamour` Crystal shard exists.
+4. **Tag `v2.1.2`** — v2.1.0 was never tagged, and the release number follows the
    pinned baseline. Run `make format`, `make lint`, `make test`,
    `make check-parity`, `make parity-specs`, `make build-examples`, then
    `crystal spec` in `bubbletea-examples` with `lib/bubbletea` on this `HEAD`.
 
 **Recently completed, with the parts that matter later:**
+- **v2.1.2 port** — renderer parking (`e4d617e`), the redraw decisions
+  (`94d45c8`, `6b30ecf`, `4853fda`, `df137de`, `bd09ae6`), Unicode-mode resume
+  (`8675fd8`), the lifecycle and terminal-restore fixes, exec's `clearView`
+  (`9806b0c`), `TEA_TRACE` through a Crystal `Tea::FileLogger` (`18d6fa3`), and
+  `isPlausibleWindowSize` (`9c6c325`). `73b79b3` (WASI stubs) and `b3b8f98`
+  (Go-test-only frame stabilisation) needed no Crystal work.
+- **Goldens regenerated** against the v2.1.2 tree: six changed, all through
+  `insertAbove` (view height before the first flush, erase-before-write), plus
+  `paginator` losing the repeated identical frames the parked renderer skips.
+  `query_term`'s spec now compares the three startup messages as a set: Go sends
+  them from separate goroutines, so their order is not a parity property.
+  Regenerating everything twice changes only `textarea`, which Go itself cannot
+  reproduce.
 - **RNG**: `bubbletea-examples/src/support/go_rand.cr` replays Go's legacy
   `math/rand` v1 stream (`rngSource`, the 607-word lagged Fibonacci over the MIT
   cooked table) including *both* `n`-reductions (`Shuffle`'s
   multiply-and-reject `int31n`, `Intn`/`Int31n`'s mask-or-modulo). Oracle:
   `goldens/randvectors` → `spec/golden/go_rand.vectors.golden`, compared by
   `spec/go_rand_spec.cr`; proven end to end by `list_fancy H->a`.
-- **Examples ported**: `textinputs`, `tui_daemon_combo`, `split_editors`,
-  `clickable`, `doom_fire`, `list_fancy` (plus the earlier `pager`,
-  `dynamic_textarea`, `file_picker`, `capability`).
 - **Capture determinism recipes** — reuse these before inventing another: wrap
   the model so `Init` returns nil and pace every phase more than a frame apart;
   drop timer-driven messages on *both* sides (`tea.WithFilter` +
@@ -100,21 +95,18 @@ renderer-dependent pending specs and cut the release.
   handshake was a buffered send, so a tick in flight could flush after the
   shutdown epilogue — it now waits for the renderer fiber, matching Go's
   unbuffered `rendererDone`. `spec/startup_shutdown_sequences_spec.cr` pins Go's
-  exact startup/shutdown bytes (`goldens/quickquit` is the oracle).
+  exact startup/shutdown bytes (`goldens/quickquit` is the oracle, unchanged in
+  v2.1.2).
 - **`Tea::Key#string`** delegates to `ultraviolet` like Go (a lone space is the
   named key `space`, not its text); `spec/key_spec.cr` pins the rule, including
   that a modified key *carrying text* reads as its text.
-- **Library hygiene**: `Time.instant` instead of the deprecated
-  `Time.monotonic`; the redundant `.not_nil!` idiom is gone from the specs and
-  from the nilable state in `list_fancy`/`spinner`/`query_term`.
-- **teatest's reports**: `lib_issues/bubbletea.4` was stale (sequences now match
-  Go byte for byte) and `.5` misdiagnosed (Go also flushes the capability query
-  after the epilogue when a program quits before its first tick).
 
 ### Exact pending inventory (4)
 
 `focus_blur` · `space` · `textarea` — each differs from its Go golden only in
-renderer *strategy*, with the reason recorded inline in the spec — and
+renderer *strategy* or in how many frames land in the capture window, with the
+reason recorded inline in the spec; `space` and `textarea` are also unstable
+across runs on the Go side, so no byte-exact fixture can pin them — and
 `spec/canvas_spec.cr`, which is opt-in behind `-Dteatest` and needs the
 undeclared `teatest` dev shard plus its own fixture.
 
@@ -136,10 +128,10 @@ its `H->a` variant, `tui_daemon_combo`, `split_editors`, `clickable`,
 
 From the repository root run `make format`, `make lint`, `make test`,
 `make check-parity`, `make parity-specs`, `make build-examples`, and in
-`bubbletea-examples` (with `lib/bubbletea` pinned to this repository's `HEAD`)
-`crystal spec` — expect **167 library examples**, **85 example specs, 0 failures,
-4 pending** and 6/6 parity gates. Then start at **Next up** item 1 (port
-`v2.1.2`).
+`bubbletea-examples` (with `lib/bubbletea` synced to this repository's `HEAD`)
+`crystal spec` — expect **195 library examples**, **85 example specs, 0 failures,
+4 pending** and every parity gate green. Then start at **Next up** item 1
+(settle the pending specs or cut the release).
 
 ### Known shard bugs (fixed outside this repository)
 
@@ -175,13 +167,13 @@ views`), and `textinputs` is green.
 | Upstream v2.0.9 upgrade | Complete | [Plan](bubbletea-v2.0.9-update.md) |
 | Upstream v2.0.10 upgrade | Complete | [Plan](bubbletea-v2.0.10-update.md) |
 | Upstream v2.1.0 upgrade | Complete | [Plan](bubbletea-v2.1.0-update.md) |
-| Upstream v2.1.2 upgrade | Pinned; not yet ported | [Plan](bubbletea-v2.1.2-update.md) |
+| Upstream v2.1.2 upgrade | Complete | [Plan](bubbletea-v2.1.2-update.md) |
 | Program Status Protocol | Complete | OSC 7501 types/encoder from `ansi`, replies typed by `ultraviolet` |
 | Example parity | 63 of 64 files, all faithful | 63 examples have a Crystal file and every one is a faithful port with a Go golden, except `glamour`, which is blocked on its shard. Goldens are generated from the pinned Go sources by `bubbletea-examples/goldens`, with `vendor/bubbles` replaced in — see Next up. Examples whose frames contain random draws replay Go's `math/rand` stream through `src/support/go_rand.cr` |
 | Lint baseline | Complete | `make lint` — 0 findings |
-| Test-ledger audit | Re-based | 36 `ported` / 1 `partial` / 3 `skipped` / 28 `missing` (v2.1.2's new upstream tests) |
+| Test-ledger audit | Complete | 62 `ported` / 3 `partial` / 3 `skipped`, no `missing` rows |
 
-### Last known state (2026-11-24)
+### Last known state (2026-11-25)
 
 - Dependencies: `ultraviolet` `1.1.11` (root and submodule; `Terminal` is a
   facade over `TerminalScreen`, which Bubble Tea does not use — its renderer is
@@ -196,17 +188,17 @@ views`), and `textinputs` is green.
 - `make format` — pass (target now scoped to `src spec`; the submodule's `lib/`
   made the previous unscoped run check vendored shards)
 - `make lint` — pass (18 files, 0 findings)
-- `make test` — pass (167 examples, 0 failures)
+- `make test` — pass (195 examples, 0 failures)
 - `make check-parity` — pass (PARITY_DISCOVERY_BACKEND=regex)
 - `make parity-specs` — pass (4 examples, 0 failures)
 - `make build-examples` — pass after a forced rebuild (36 examples compile
   against this `src/`; the 25 that need the `bubbles` shard are skipped by
   design)
-- `bubbletea-examples` `crystal spec` (with `lib/bubbletea` pinned to this
+- `bubbletea-examples` `crystal spec` (with `lib/bubbletea` synced to this
   repository's `HEAD`) — pass, 85 examples, 4 pending, 0 failures
 - Ledgers (re-based to `v2.1.2`): port 372 `ported` / 1 `partial` / 240
   `skipped` (example programs live in the submodule); source 336 `mapped` / 237
-  `skipped`; tests 36 `ported` / 1 `partial` / 3 `skipped` / 28 `missing`
+  `skipped`; tests 62 `ported` / 3 `partial` / 3 `skipped`
 - Pins: `vendor/bubbletea` `v2.1.2` (`38ddf5f`, previous `v2.1.0` `f9df43c`),
   `vendor/bubbles` `v2.2.2`, `ultraviolet` `1.1.11`, `ansi` `bd66c99`. The port
   itself is still v2.1.0 behaviour; see the
@@ -422,15 +414,17 @@ shutdown fix.
 
 | Manifest | Ported/Mapped | Missing/Skipped | Total |
 |----------|:------------:|:---------------:|:-----:|
-| `go_port_inventory.tsv` | 373 | 237 (+3 skipped) | 613 |
+| `go_port_inventory.tsv` | 372 (+1 partial) | 240 skipped | 613 |
 | `go_source_parity.tsv` | 336 | 237 | 573 |
-| `go_test_parity.tsv` | 37 | 0 (+3 skipped) | 40 |
+| `go_test_parity.tsv` | 68 | 0 (+3 skipped) | 68 |
 
 - "Missing" items in port_inventory are mostly test/examples/tutorials — not API-level targets.
 - Source parity "missing" items are test APIs, example files, and tutorial code that don't have direct Crystal source equivalents.
-- `go_test_parity.tsv` has no `missing` rows. Three are `skipped`: the
-  Go-goroutine-specific signal test and the two upstream example tests that are
-  commented out/skipped. The rest are `ported` with a Crystal spec reference.
+- `go_test_parity.tsv` (68 rows) has no `missing` rows. Three are `skipped`
+  (the Go-goroutine-specific signal test and the two upstream example tests that
+  are commented out), three are `partial` (`TestLogToFile` and the two v2.1.2
+  divergences recorded in the [update plan](bubbletea-v2.1.2-update.md)), and the
+  rest are `ported` with a Crystal spec reference.
 
 ## Known Divergences
 
@@ -441,6 +435,10 @@ shutdown fix.
 | `tty_windows.go` | Not ported (Crystal's Windows TTY is OS-level) | Handled by ultraviolet on Windows |
 | `logging.go` default-logger wiring | `log_to_file` opens the file; `log_to_file_with` configures a caller-supplied `LogOptionsSetter` | Crystal has no settable process-wide logger, so Go's `log.SetOutput` / `log.SetPrefix` have no global target; callers wire their own logger |
 | Go signal-goroutine shutdown fix | Guarded detached fibers in `src/tea.cr` | Crystal traps already run off-fiber; no blocking shutdown path to fix |
+| `tea.go` message channel (`make(chan Msg)`, unbuffered) | `Channel(Msg).new(1000)` | Crystal fibers have no goroutine preemption, so a bounded buffer keeps `Send` non-blocking; a message sent before `Run` is still delivered, it just does not wait for the loop |
+| `tea.go` trace logger (`log.New(f, ...)` + `Writer()`) | `Tea::FileLogger` over the opened file | Crystal has no `log.Logger`; `TEA_TRACE` still opens a per-run file, wires it into the renderer and closes it when `Run` returns |
+| `cancelreader` resource release (epoll fd) | `init_input_reader` still closes the replaced reader, but `ultraviolet`'s `CancelReader` owns no descriptor (it flips `O_NONBLOCK` on the wrapped IO) | The Go descriptor leak is structurally absent; closing keeps the flag-restore behaviour identical |
+| `wasip1`/`wasip2` input and signal stubs | Not ported | The shard has no WASI target; its `flag?(:unix)` / `flag?(:win32)` guards cover the supported platforms |
 
 ## Verification
 

@@ -12,12 +12,53 @@ parity fixture in this repository was derived from
 
 ## Status
 
-The **submodule is already on v2.1.2** and the generated ledgers are re-based to
-it, so work can proceed against the new baseline. The **port itself is still
-v2.1.0 behaviour**: no release commit from this plan has been ported yet, and
-every golden under `bubbletea-examples/spec/golden/` is still a v2.1.0 Go capture.
-The suite is green on that combination (the Crystal port and the goldens agree
-with each other; only the vendored reference moved).
+**Complete (2026-11-25).** All 24 commits are ported in release order and the
+goldens were regenerated against the new pin, so the port, the goldens and the
+vendored reference are all v2.1.2. The 28 new upstream tests are ported (26
+`ported`, 2 `partial` — see below); the test ledger has no `missing` rows.
+
+Three commits needed no Crystal work:
+
+- `73b79b3` (WASI input/signal stubs) — the port has no WASI target; the
+  platform guards it already carries (`flag?(:unix)` / `flag?(:win32)`) cover
+  the supported platforms.
+- `b3b8f98` (test-only golden stabilisation: `WithFPS(1)` in `TestViewModel`) —
+  the port's equivalent golden is `spec/parity/v2_control_sequences_spec.cr`,
+  which pins bytes instead of counting frames.
+- `df137de`/`bd09ae6`/`4853fda` landed together in the renderer commit.
+
+Ported commits, by order:
+
+| Upstream | Where |
+| -------- | ----- |
+| `e4d617e` | `port: park the frame ticker while the renderer is idle` |
+| `94d45c8`, `6b30ecf`, `4853fda`, `df137de`, `bd09ae6`, `8675fd8` | `port: renderer redraw decisions from v2.1.2` |
+| `9c6c325`, `b9e7454`, `5982a61`, `55ba0f6`, `12b7b4d`, `13fb42d`, `56a2fe7`, `1b8005f`, `f3d74b7`, `9806b0c`, `7a446b7`, `18d6fa3`, `418cada` | `port: program lifecycle and terminal state from v2.1.2` |
+
+Two ledger rows are `partial`, with the divergence recorded inline:
+
+- `TestProgramSendBeforeRunStillWaits` — Crystal's message channel is buffered,
+  so `Send` before `Run` does not block. The message is still delivered, which
+  is the half the other lifecycle tests depend on.
+- `TestReleaseRestoreTerminalClosesCancelReader` — ultraviolet's `CancelReader`
+  owns no descriptor (it flips `O_NONBLOCK` on the wrapped IO and restores it in
+  `close`), so Go's epoll leak does not exist here. The port still closes the
+  replaced reader; the spec guards descriptor count over the whole
+  release/restore cycle.
+
+### What the golden regeneration showed
+
+Six goldens changed, all through `insertAbove`: the view-height fix before the
+first flush (`6b30ecf`) shrinks the cursor-down/up counts to the real view
+height, and erasing before writing the line (`bd09ae6`) moves `ESC[K` ahead of
+the text. `paginator` additionally lost the identical repeated frames the parked
+renderer now skips. `query_term` exposed a pre-existing flaw in its golden: Go
+sends `ColorProfileMsg`, `WindowSizeMsg` and `EnvMsg` from three goroutines, so
+their relative order is not deterministic (five captures produced three
+orders) — the spec now compares those three lines as a set and everything else
+byte for byte. `textarea` remains the only golden that is not reproducible by
+its own harness (10 Go runs gave 10 distinct streams), which is why its spec
+stays pending.
 
 Two things this plan exists to make explicit:
 
@@ -87,18 +128,18 @@ Re-basing the test manifest added these rows as `missing` in
 - `tea_test.go` (+161), `exec_test.go` (+119), `screen_test.go` (+25),
   `logging_test.go` (+32), `tty_linux_test.go` (+91, Linux-only).
 
-## Porting checklist
+## Porting checklist (done)
 
 1. **Sweep before porting.** For each row above, search `src/` for the behaviour
    first — several fixes may already exist under another name (this port has had
    its own renderer-deadline and `insert_above` work). Never add a second
    implementation beside one that already behaves correctly.
-2. **Port in release order**, renderer first (`e4d617e` park/idle, then
+2. **Port in release order**, renderer first (done) (`e4d617e` park/idle, then
    `94d45c8`/`6b30ecf`/`4853fda` redraw decisions, then `8675fd8` Unicode mode),
    then lifecycle (`b9e7454`, `55ba0f6`, `5982a61`, `f12b7b4`/`13fb42d`/
    `56a2fe7`), then exec/logging/platform.
 3. **Port the upstream tests with the behaviour** and flip their ledger rows.
-4. **Regenerate every golden** once the renderer changes land:
+4. **Regenerate every golden** once the renderer changes land (done):
    `cd bubbletea-examples/goldens && python3 generate.py <all names>`; then review
    the diffs before flipping anything. Expect changes in `space`, `textarea`,
    `paginator` and `list_fancy` first — the park/idle and redraw decisions are
@@ -107,7 +148,7 @@ Re-basing the test manifest added these rows as `missing` in
 5. **Re-derive `spec/parity/v2_control_sequences_spec.cr`** if the prologue or
    epilogue bytes move (the renderer's `start`/`close`/`resume` paths are in this
    range). Its header records the recipe; re-run it twice to prove stability.
-6. **Update `plans/parity.md`**: front matter `pinned_revision`, the
+6. **Update `plans/parity.md`** (done): front matter `pinned_revision`, the
    "Where we are" baseline line, chunk status, and the pending inventory if the
    renderer fixes un-pend `space`/`textarea`.
 7. **Gates** (both repositories): `make format`, `make lint`, `make test`,

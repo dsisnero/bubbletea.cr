@@ -3,7 +3,7 @@ require "./spec_helper"
 # Startup and shutdown control sequences, asserted byte for byte against Go.
 #
 # The expected bytes are a Go capture of the same program with the same empty
-# environment (`bubbletea-examples/goldens/quickquit`, upstream f9df43c). They
+# environment (`bubbletea-examples/goldens/quickquit`, upstream 38ddf5f). They
 # pin what teatest's `lib_issues/bubbletea.4` reported as differing: the
 # prologue, keyboard-enhancement negotiation, the frame, the epilogue, and where
 # the startup capability query (`ESC[?2026$p ESC[?2027$p`) lands.

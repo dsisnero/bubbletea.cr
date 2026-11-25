@@ -6,3 +6,6 @@ logging_test.go	spec/logging_spec.cr	Complete	Logging behavior coverage
 options_test.go	spec/options_spec.cr	Complete	Options parity coverage
 screen_test.go	spec/screen_spec.cr	Complete	Screen behavior coverage
 tea_test.go	spec/tea_spec.cr	Complete	Core runtime parity coverage
+quit_lifecycle_test.go	spec/quit_lifecycle_spec.cr	Complete	Quit lifecycle and startup ordering
+renderer_park_test.go	spec/renderer_park_spec.cr	Complete	Idle frame ticker parking
+tty_linux_test.go	spec/tty_spec.cr	Complete	Cancel reader lifecycle over release/restore

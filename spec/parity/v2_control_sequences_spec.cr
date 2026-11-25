@@ -42,7 +42,7 @@ end
 describe "v2 control sequence parity" do
   it "matches Go teatest v2 TestApp fixture bytes" do
     # Derived from Go, not from this port. The program below was run against
-    # the pinned Go sources (`vendor/bubbletea` f9df43c, v2.1.0) built with the
+    # the pinned Go sources (`vendor/bubbletea` 38ddf5f, v2.1.2) built with the
     # vendored `ultraviolet` (8ecbcf0) and its output captured byte for byte:
     # memory input/output, `WithoutSignalHandler`, `WithWindowSize(70, 30)`, a
     # one second tick and a quit at 1.2 s.
