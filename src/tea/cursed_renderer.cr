@@ -765,6 +765,17 @@ module Tea
 
     # ameba:enable Naming/AccessorMethodName
 
+    # clear_view blanks the current view's content, preserving terminal mode
+    # flags such as AltScreen so the screen mode is restored correctly when the
+    # program resumes after a subprocess exits. See issue #431.
+    # Implements renderer interface
+    def clear_view
+      @mutex.synchronize do
+        @view.content = ""
+        @view.cursor = nil
+      end
+    end
+
     # clear_screen clears the screen
     # Implements renderer interface
     def clear_screen

@@ -81,6 +81,12 @@ module Tea
       # No operation
     end
 
+    # Blank the current view's content - no-op
+    # Implements renderer interface
+    def clear_view
+      # No operation
+    end
+
     # Write a string to the renderer's output - no-op
     # Implements renderer interface
     def write_string(content : String) : Tuple(Int32, Exception?)

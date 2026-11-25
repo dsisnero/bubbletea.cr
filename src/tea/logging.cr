@@ -3,6 +3,25 @@
 # Provides file-based logging for debugging
 
 module Tea
+  # FileLogger writes program diagnostics to an IO, the analogue of Go's
+  # `log.New(f, "bubbletea: ", ...)` that TEA_TRACE installs. A write after the
+  # file is closed must not take the program down.
+  class FileLogger
+    include Ultraviolet::Logger
+
+    getter io : IO
+
+    def initialize(@io : IO, @prefix : String = "")
+    end
+
+    def printf(format : String, *args) : Nil
+      @io.puts(@prefix + sprintf(format, *args).chomp)
+      @io.flush
+    rescue
+      # The trace file is closed when the run ends; later writes are dropped.
+    end
+  end
+
   # LogOptionsSetter mirrors Go's logging abstraction.
   module LogOptionsSetter
     # Go-parity setters required by the upstream `LogOptionsSetter` contract.
@@ -54,6 +73,9 @@ module Tea
     file = File.open(path, "a")
     logger.output = file
 
+    # Add a space after the prefix unless it already ends in whitespace. Go
+    # decodes the last *rune* here: looking at the last byte misreads
+    # multi-byte whitespace such as U+3000 and appends a second space.
     final_prefix = prefix
     if final_prefix.size > 0 && !final_prefix[-1].whitespace?
       final_prefix += " "

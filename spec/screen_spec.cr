@@ -374,5 +374,25 @@ describe "Screen" do
         Tea::ProgressBarState.new(value).string.should_not eq "Unknown"
       end
     end
+    describe "window size plausibility" do
+      # Port of Go test TestIsPlausibleWindowSize.
+      it "rejects implausible resize reports" do
+        cases = [
+          {80, 24, true},
+          {0, 0, true},
+          {500, 200, true},
+          {-1, 24, false},
+          {80, -1, false},
+          {5000, 1, false},
+          {23000, 23000, false},
+          {29000, 29000, false},
+          {2000, 2000, false},
+        ]
+        cases.each do |width, height, want|
+          Tea.is_plausible_window_size(width, height).should eq(want),
+            "is_plausible_window_size(#{width}, #{height})"
+        end
+      end
+    end
   end
 end

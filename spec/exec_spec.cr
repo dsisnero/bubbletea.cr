@@ -95,6 +95,36 @@ class ExecTestModel
   end
 end
 
+# Renders a distinctive marker so a spec can detect whether the renderer
+# flushed the View to stdout when ExecProcess handed the terminal to a
+# subprocess. Port of Go's execLeakModel (issue #431).
+class ExecLeakModel
+  include Tea::Model
+
+  property? done = false
+
+  def initialize(@alt_screen : Bool = false)
+  end
+
+  def init : Tea::Cmd?
+    Tea.exec_process(*success_exec_command, callback: ->(err : Exception?) { ExecFinishedMsg.new(err).as(Tea::Msg?) })
+  end
+
+  def update(msg : Tea::Msg) : Tuple(Tea::Model, Tea::Cmd?)
+    if msg.is_a?(ExecFinishedMsg)
+      @done = true
+      return {self, Tea.quit}
+    end
+    {self, nil}
+  end
+
+  def view : Tea::View
+    view = Tea::View.new(@done ? "QUIT_MARKER" : "EXEC_MARKER")
+    view.alt_screen = @alt_screen
+    view
+  end
+end
+
 class ExecCallbackModel
   include Tea::Model
 
@@ -317,6 +347,65 @@ describe "Exec" do
         model.completions.should eq(1)
         model.error.should be_nil
       {% end %}
+    end
+  end
+  describe "terminal release" do
+    it "does not wait without an input reader" do
+      # Port of Go test TestReleaseTerminalWithNilInputDoesNotWait.
+      program = Tea.new_program(ExecTestModel.new("true"), Tea.with_input(nil))
+
+      start = Time.instant
+      program.release_terminal(false).should be_nil
+      (Time.instant - start).should be < 250.milliseconds
+    end
+  end
+
+  describe "ExecProcess view hand-off" do
+    # Port of Go test TestExecProcessDoesNotLeakViewOutput (issue #431).
+    #
+    # EXEC_MARKER may only reach stdout through the exec hand-off, so it must
+    # never appear. WithFPS(1) makes the ticker fire once per second, so the
+    # only flushes in this short run are the ones on release and shutdown.
+    it "does not leak the view to stdout" do
+      output = IO::Memory.new
+      program = Tea.new_program(
+        ExecLeakModel.new,
+        Tea.with_input(IO::Memory.new("")),
+        Tea.with_output(output),
+        Tea.with_window_size(80, 24),
+        Tea.with_fps(1),
+      )
+
+      _model, err = program.run
+      err.should be_nil
+
+      out = output.to_s
+      out.should_not contain("EXEC_MARKER")
+      out.should contain("QUIT_MARKER")
+    end
+
+    # Port of Go test TestExecProcessAltscreenNoLeak: the #431 fix preserves
+    # the AltScreen flag when blanking the view, so every alt screen enter is
+    # paired with a leave.
+    it "keeps the alt screen balanced" do
+      output = IO::Memory.new
+      program = Tea.new_program(
+        ExecLeakModel.new(alt_screen: true),
+        Tea.with_input(IO::Memory.new("")),
+        Tea.with_output(output),
+        Tea.with_window_size(80, 24),
+        Tea.with_fps(1),
+      )
+
+      _model, err = program.run
+      err.should be_nil
+
+      out = output.to_s
+      out.should_not contain("EXEC_MARKER")
+      enter = out.scan("\e[?1049h").size
+      leave = out.scan("\e[?1049l").size
+      enter.should be > 0
+      enter.should eq(leave)
     end
   end
 end

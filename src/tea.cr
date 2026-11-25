@@ -359,7 +359,9 @@ module Tea
     # The renderer. Go keeps this unexported and its own tests set it to
     # instrument the frame ticker; the setter exists for the same reason.
     property renderer : Renderer? = nil
-    @logger : Ultraviolet::Logger? = nil
+    # Program diagnostics. TEA_TRACE points it at a file for the duration of
+    # a run; Go's own tests inspect it, so the getter is public.
+    getter logger : Ultraviolet::Logger? = nil
     @renderer_done : Channel(Nil)? = nil
     @renderer_exited : Channel(Nil)? = nil
 
@@ -367,7 +369,21 @@ module Tea
     # changing. See #start_renderer.
     @renderer_wake = Channel(Nil).new(1)
 
+    # Set when Run has started. `quit` is a no-op before this is set, so a
+    # Quit issued while nothing is listening cannot swallow later work.
+    @started : Bool = false
+
+    # Whether Run has been called before, so its per-run state can be
+    # reinitialized on subsequent runs.
+    @ran_once : Bool = false
+
+    # TEA_TRACE points at a file that receives program and renderer
+    # diagnostics for the duration of a run.
+    @trace_path : String? = nil
+
     def initialize(@initial_model : Model? = nil)
+      trace_path = ENV["TEA_TRACE"]?
+      @trace_path = trace_path if trace_path && !trace_path.empty?
     end
 
     # Start the program with the given context
@@ -378,10 +394,31 @@ module Tea
       cancel_signal = Channel(Nil).new(1)
       @finished = Channel(Nil).new
       @shutdown_done = false
-      # Reuse the channels created in initialize: messages and commands may be
-      # sent before run (Go's Send blocks on an unbuffered channel until the
-      # loop starts), and recreating them here dropped everything queued.
-      @errs = Channel(Exception).new(1)
+      @started = false
+
+      # When a previous run already tore down its per-run state, recreate it so
+      # the Program can be run again. The first run keeps the channels created
+      # in initialize: messages and commands may be sent before run (Go's Send
+      # blocks on an unbuffered channel until the loop starts), and recreating
+      # them here dropped everything queued — including a Kill issued before
+      # the program started.
+      if @ran_once
+        @errs = Channel(Exception).new(1)
+        @cmds = Channel(Cmd).new(1000)
+      end
+      @ran_once = true
+
+      # Open the trace file for this run and close it when the run ends, so
+      # each run leaks neither the file nor its descriptor.
+      trace_file = nil
+      if path = @trace_path
+        begin
+          trace_file = File.open(path, "a")
+          @logger = FileLogger.new(trace_file, "bubbletea: ")
+        rescue
+          trace_file = nil
+        end
+      end
 
       run_context.on_cancel do
         spawn do
@@ -389,6 +426,10 @@ module Tea
         rescue Channel::ClosedError
         end
       end
+
+      # Files opened for input below. Nothing else owns them, so close them
+      # when Run returns instead of leaking a /dev/tty descriptor per run.
+      opened_tty : {IO, IO}? = nil
 
       begin
         @output ||= STDOUT
@@ -399,8 +440,9 @@ module Tea
           if stdin = @input
             unless stdin.tty?
               begin
-                tty_in, _tty_out = TTY.open
+                tty_in, tty_out = TTY.open
                 @input = tty_in
+                opened_tty = {tty_in, tty_out}
               rescue ex
                 return {model, Exception.new("bubbletea: error opening TTY: #{ex.message}")}
               end
@@ -412,6 +454,7 @@ module Tea
         end
 
         @running = true
+        @started = true
         @quitting = false
         @interrupted = false
         @killed = false
@@ -468,7 +511,8 @@ module Tea
         spawn { send(EnvMsg.new(@env)) }
         if @input
           if err = init_input_reader
-            shutdown(true)
+            # Input may already be in raw mode, so restore it before returning.
+            restore_terminal_state rescue nil
             return {model, err}
           end
         end
@@ -519,6 +563,13 @@ module Tea
             return {model, ProgramKilledError.new("program was killed", cause: err)}
           when msg = @msgs.receive
             break if @quitting
+
+            # Ignore implausible terminal resize reports: a confused terminal
+            # can report absurd dimensions, and honouring them allocates an
+            # enormous screen buffer.
+            if msg.is_a?(WindowSizeMsg) && !Tea.is_plausible_window_size(msg.width, msg.height)
+              next
+            end
 
             # Apply filter if set
             if filter = @filter
@@ -634,7 +685,14 @@ module Tea
           {model, ProgramKilledError.new("program was killed", cause: panic)}
         end
       ensure
+        @started = false
         cancel_signal.close rescue nil
+        trace_file.try(&.close)
+        if tty = opened_tty
+          tty_in, tty_out = tty
+          tty_in.close rescue nil
+          tty_out.close rescue nil
+        end
       end
     end
 
@@ -858,7 +916,11 @@ module Tea
     end
 
     # Quit the program
+    #
+    # Quit is a no-op before Run starts: nothing is listening yet, so queueing
+    # the message would swallow the work the program is about to do.
     def quit
+      return unless @started
       send(QuitMsg.new)
     end
 
@@ -867,20 +929,42 @@ module Tea
       @running
     end
 
-    # Kill stops the program immediately and restores terminal state
+    # Kill stops the program immediately and restores terminal state.
+    #
+    # A Kill issued while Run is still initializing must still stop the
+    # program, so this does not check @running: the error waits in @errs (which
+    # the first run keeps from initialize) until the event loop picks it up.
     def kill
-      return unless @running
       @killed = true
       @quitting = true
-      spawn do
-        @errs.send(ProgramKilledError.new("program was killed"))
-      rescue Channel::ClosedError
+      select
+      when @errs.send(ProgramKilledError.new("program was killed"))
+      else
       end
     end
 
     # Wait blocks until the program finishes
     def wait
       @finished.receive?
+    end
+
+    # Println prints above the program. This output is unmanaged by the
+    # program and will persist across renders by the program.
+    #
+    # If the alternate screen is active no output will be printed.
+    # If the program has already exited this is a no-op.
+    def println(*args)
+      send(PrintLineMsg.new(args.map(&.to_s).join(" ")))
+    end
+
+    # Printf prints above the program. It takes a format template followed by
+    # values similar to the fmt.Printf template. This output is unmanaged by
+    # the program and will persist across renders by the program.
+    #
+    # If the alternate screen is active no output will be printed.
+    # If the program has already exited this is a no-op.
+    def printf(template : String, *args)
+      send(PrintLineMsg.new(template % args))
     end
 
     # Execute writes an ANSI sequence to the output buffer
@@ -941,6 +1025,13 @@ module Tea
     # exec runs an ExecCommand and delivers results to the program
     # Matches Go's exec method logic exactly
     def exec(cmd : ExecCommand, callback : ExecCallback?)
+      # Blank the current view before releasing the terminal so the renderer's
+      # final flush doesn't write the last View() output to stdout, where it
+      # would persist after the subprocess exits. Terminal mode flags such as
+      # AltScreen are preserved so the screen mode is restored on resume.
+      # See issue #431.
+      @renderer.try &.clear_view
+
       if err = release_terminal(false)
         # If we can't release input, abort
         if callback
@@ -979,21 +1070,27 @@ module Tea
 
     # releaseTerminal releases terminal control for external commands
     def release_terminal(reset : Bool) : Exception?
-      begin
-        flush if reset
-      rescue ex
-        return ex
-      end
+      @ignore_signals = true
 
-      err = restore_input
-      return err if err
+      # Wait for the read loop only when there is a reader to cancel: without
+      # input the wait would still run its full timeout on every release.
+      if reader = @cancel_reader
+        reader.cancel
+        wait_for_read_loop
+      end
 
       if renderer = @renderer
         stop_renderer(false)
         renderer.reset if reset
       end
 
-      nil
+      begin
+        flush if reset
+      rescue ex
+        return ex
+      end
+
+      restore_input
     end
 
     # restore_terminal restores terminal control after external commands
@@ -1051,6 +1148,9 @@ module Tea
           height = @height > 0 ? @height : 24
           output = @output || STDOUT
           cursed = CursedRenderer.new(output, @env, width, height)
+          if logger = @logger
+            cursed.set_logger(logger)
+          end
           # Go parity: set cursor movement optimizations from termios support.
           cursed.set_optimizations(@use_hard_tabs, @use_backspace, {% if flag?(:unix) %} @tty_input.nil? {% else %} false {% end %})
           # With input disabled, keyboard enhancement queries would leak their
@@ -1189,12 +1289,17 @@ module Tea
       end
     end
 
+    # Restores the terminal to a usable state and signals for the program to
+    # be killed. Go restores it here rather than waiting for Run's shutdown so
+    # a panicking Batch/Sequence command cannot leave the terminal in raw mode
+    # while the event loop is busy.
     private def handle_runtime_exception(ex : Exception)
       if @disable_catch_panics
         @errs.send(ex) rescue nil
       else
         @errs.send(ProgramPanicError.new("program experienced a panic: #{ex.message}")) rescue nil
       end
+      shutdown(true)
     end
 
     private def start_signal_handler

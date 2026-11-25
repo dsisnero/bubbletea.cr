@@ -101,6 +101,10 @@ private class TickRenderer
     @inner.clear_screen
   end
 
+  def clear_view
+    @inner.clear_view
+  end
+
   def write_string(content : String) : Tuple(Int32, Exception?)
     @inner.write_string(content)
   end

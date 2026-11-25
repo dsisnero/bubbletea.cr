@@ -25,6 +25,42 @@ class WindowSizeProbeModel
   end
 end
 
+# ReadyModel signals from Init that the program has reached its event loop.
+# Port of Go's readyModel (tty_linux_test.go).
+class ReadyModel
+  include Tea::Model
+
+  getter ready : Channel(Nil)
+
+  def initialize(@ready : Channel(Nil) = Channel(Nil).new(1))
+  end
+
+  def init : Tea::Cmd?
+    ready = @ready
+    -> : Tea::Msg? do
+      ready.send(nil) rescue nil
+      nil
+    end
+  end
+
+  def update(msg : Tea::Msg) : Tuple(Tea::Model, Tea::Cmd?)
+    {self, nil}
+  end
+
+  def view : Tea::View
+    Tea::View.new("")
+  end
+end
+
+# Counts this process's open descriptors. Linux exposes them through
+# /proc/self/fd, BSD and macOS through /dev/fd.
+private def count_open_fds : Int32?
+  %w(/proc/self/fd /dev/fd).each do |path|
+    return Dir.children(path).size if Dir.exists?(path)
+  end
+  nil
+end
+
 private def with_columns_lines(columns : String?, lines : String?, &)
   old_columns = ENV["COLUMNS"]?
   old_lines = ENV["LINES"]?
@@ -148,5 +184,56 @@ describe "non-tty dimensions" do
   it "preserves with_window_size for non-tty output" do
     model = WindowSizeProbeModel.new
     window_size_for(model, [Tea.with_window_size(120, 50)]).should eq({120, 50})
+  end
+  # Port of Go test TestReleaseRestoreTerminalClosesCancelReader
+  # (tty_linux_test.go): every ReleaseTerminal/RestoreTerminal cycle replaces
+  # the input cancel reader, and the replaced reader must be closed or its
+  # descriptor leaks. Not parallel: it counts process-wide descriptors.
+  it "closes the replaced cancel reader on restore" do
+    before_count = count_open_fds
+    # Skip on platforms with no descriptor table to inspect.
+    pending! "no descriptor table to inspect" unless before_count
+
+    reader, writer = IO.pipe
+    begin
+      model = ReadyModel.new
+      program = Tea.new_program(
+        model,
+        Tea.with_input(reader),
+        Tea.with_output(IO::Memory.new),
+      )
+
+      done = Channel(Nil).new(1)
+      spawn do
+        program.run
+        done.send(nil) rescue nil
+      end
+
+      select
+      when model.ready.receive
+      when timeout(5.seconds)
+        fail "program did not start"
+      end
+
+      before = count_open_fds.not_nil!
+      20.times do |i|
+        program.release_terminal(false).should be_nil
+        program.restore_terminal.should be_nil
+      end
+      after = count_open_fds.not_nil!
+
+      program.quit
+      select
+      when done.receive
+      when timeout(5.seconds)
+        fail "program did not exit"
+      end
+
+      after.should be <= before,
+        "descriptors grew from #{before} to #{after} over 20 release/restore cycles"
+    ensure
+      reader.close rescue nil
+      writer.close rescue nil
+    end
   end
 end

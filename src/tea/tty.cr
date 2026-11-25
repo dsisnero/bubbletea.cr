@@ -147,8 +147,21 @@ module Tea
       if cancel && (reader = @cancel_reader)
         reader.cancel
         wait_for_read_loop
+      end
+
+      # Close the reader we are about to replace, otherwise its resources (e.g.
+      # the epoll file descriptor on Linux) leak on every ReleaseTerminal and
+      # RestoreTerminal cycle. Only close it once its read loop has exited: if
+      # wait_for_read_loop timed out, the loop may still be using it.
+      if (previous = @cancel_reader) && (done = @read_loop_done)
+        loop_finished = false
+        select
+        when done.receive?
+          loop_finished = true
+        else
+        end
         begin
-          reader.close
+          previous.close if loop_finished
         rescue ex
           return ex
         ensure
@@ -193,7 +206,8 @@ module Tea
         report_read_loop_error(ex)
       ensure
         debug_input("tea: read_loop end")
-        done.send(nil) rescue nil
+        # Close rather than send, so every later check sees the loop exited.
+        done.close rescue nil
       end
     end
 
@@ -240,8 +254,8 @@ module Tea
     private def wait_for_read_loop
       if done = @read_loop_done
         select
-        when done.receive
-          # Loop finished
+        when done.receive?
+          # Loop finished (the channel is closed once the loop exits)
         when timeout(500.milliseconds)
           # Timeout - loop may be hanging
         end

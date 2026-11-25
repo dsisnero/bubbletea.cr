@@ -59,6 +59,13 @@ module Tea
     # Clear the screen
     abstract def clear_screen
 
+    # Blank the current view's content while preserving terminal mode flags
+    # such as AltScreen, so the next flush writes no View output to the
+    # terminal. Used before handing the terminal to a subprocess (see Exec and
+    # ExecProcess) so the last View() does not leak to stdout and persist after
+    # the subprocess exits. See issue #431.
+    abstract def clear_view
+
     # Write a string to the renderer's output
     abstract def write_string(content : String) : Tuple(Int32, Exception?)
 

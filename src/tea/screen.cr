@@ -122,6 +122,22 @@ module Tea
     end
   end
 
+  # Bounds used to reject terminal size reports that cannot be real. A resize
+  # report like 29000x29000 comes from a confused terminal or a parsing bug,
+  # and honouring it would try to allocate an enormous screen buffer.
+  MAX_WINDOW_DIMENSION = 4096
+  MAX_WINDOW_CELLS     = 1 << 20
+
+  # is_plausible_window_size reports whether a window size report is credible.
+  # ameba:disable Naming/PredicateName
+  def self.is_plausible_window_size(width : Int32, height : Int32) : Bool
+    return false if width < 0 || height < 0
+    return false if width > MAX_WINDOW_DIMENSION || height > MAX_WINDOW_DIMENSION
+    width * height <= MAX_WINDOW_CELLS
+  end
+
+  # ameba:enable Naming/PredicateName
+
   # AlternativeScreen enables alternate screen buffer
   def self.alt_screen : Cmd
     -> : Msg? {

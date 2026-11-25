@@ -1,4 +1,5 @@
 require "spec"
+require "file_utils"
 require "../src/bubbletea"
 
 # Test message types
@@ -44,6 +45,49 @@ class MouseRaceModel
     v = Tea::View.new("tick-#{@counter}\n")
     v.mouse_mode = Tea::MouseMode::CellMotion
     v
+  end
+end
+
+# Quits as soon as it starts, so a program can be run to completion.
+# Port of Go's quitModel.
+class QuitImmediatelyModel
+  include Tea::Model
+
+  def init : Tea::Cmd?
+    Tea.quit
+  end
+
+  def update(msg : Tea::Msg)
+    {self, nil}
+  end
+
+  def view : Tea::View
+    Tea::View.new("")
+  end
+end
+
+# Quits once it has seen a WindowSizeMsg, and reports whether that message
+# reached Update, so a spec can tell a real run from a torn-down one.
+# Port of Go's runTwiceModel.
+class RunTwiceModel
+  include Tea::Model
+
+  property? updated = false
+
+  def init : Tea::Cmd?
+    nil
+  end
+
+  def update(msg : Tea::Msg)
+    if msg.is_a?(Tea::WindowSizeMsg)
+      @updated = true
+      return {self, Tea.quit}
+    end
+    {self, nil}
+  end
+
+  def view : Tea::View
+    Tea::View.new("hello")
   end
 end
 
@@ -757,6 +801,124 @@ describe "Tea" do
 
       err.should be_a(Tea::ProgramKilledError)
       err.not_nil!.cause.should be_a(Tea::ProgramPanicError)
+    end
+    # Port of Go test TestKillDuringStartupRace: a Kill issued while Run is
+    # still initializing must still stop the program.
+    it "stops a program killed during startup" do
+      100.times do
+        program = Tea.new_program(
+          TestModel.new,
+          Tea.with_input(IO::Memory.new("")),
+          Tea.with_output(IO::Memory.new),
+          Tea.without_signals,
+        )
+
+        done = Channel(Nil).new(1)
+        spawn do
+          program.run
+          done.send(nil) rescue nil
+        end
+
+        program.kill
+
+        select
+        when done.receive
+        when timeout(1.second)
+          fail "program did not stop"
+        end
+      end
+    end
+
+    # Port of Go test TestProgramPrintAfterExit: printing after the program
+    # exited must not block.
+    it "does not block when printing after exit" do
+      buf = IO::Memory.new
+      program = Tea.new_program(
+        TestModel.new,
+        Tea.with_input(IO::Memory.new("")),
+        Tea.with_output(buf),
+      )
+
+      spawn { program.quit }
+      _model, err = program.run
+      err.should be_nil
+
+      done = Channel(Nil).new(1)
+      spawn do
+        program.println("after exit")
+        program.printf("after %s", "exit")
+        done.send(nil) rescue nil
+      end
+
+      select
+      when done.receive
+      when timeout(100.milliseconds)
+        fail "print blocked after the program exited"
+      end
+    end
+
+    # Port of Go test TestTeaRunTwice: a Program can be run again after the
+    # first Run returned.
+    it "can be run twice" do
+      model = RunTwiceModel.new
+      program = Tea.new_program(
+        model,
+        Tea.with_input(IO::Memory.new("")),
+        Tea.with_output(IO::Memory.new),
+      )
+
+      run = ->(which : String) do
+        done = Channel(Exception?).new(1)
+        spawn do
+          _model, err = program.run
+          done.send(err)
+        end
+        select
+        when err = done.receive
+          err.should be_nil, "#{which} run raised #{err}"
+        when timeout(30.seconds)
+          fail "#{which} run: Run did not return"
+        end
+      end
+
+      run.call("first")
+      model.updated = false
+
+      run.call("second")
+      model.updated?.should be_true
+    end
+
+    # Port of Go test TestProgramClosesTraceFile.
+    it "closes the trace file after Run" do
+      temp_dir = File.tempname("tea-trace")
+      Dir.mkdir_p(temp_dir)
+      trace_path = File.join(temp_dir, "trace.log")
+      begin
+        old_trace = ENV["TEA_TRACE"]?
+        ENV["TEA_TRACE"] = trace_path
+        begin
+          program = Tea.new_program(
+            QuitImmediatelyModel.new,
+            Tea.with_input(nil),
+            Tea.with_output(IO::Memory.new),
+            Tea.without_renderer,
+          )
+          _model, err = program.run
+          err.should be_nil
+
+          logger = program.logger.should be_a(Tea::FileLogger)
+          logger = program.logger.as(Tea::FileLogger)
+          expect_raises(IO::Error) { logger.io.write("x".to_slice) }
+        ensure
+          if old_trace
+            ENV["TEA_TRACE"] = old_trace
+          else
+            ENV.delete("TEA_TRACE")
+          end
+        end
+      ensure
+        FileUtils.rm_rf(temp_dir) if Dir.exists?(temp_dir)
+      end
     end
   end
 end

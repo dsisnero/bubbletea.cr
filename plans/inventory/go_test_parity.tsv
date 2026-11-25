@@ -19,31 +19,31 @@ cursed_renderer_test.go::test::TestCursedRenderer_restoresKittyKeyboardStack	por
 cursed_renderer_test.go::test::TestCursedRenderer_updatesKittyKeyboardFlagsInPlace	ported	spec/cursed_renderer_spec.cr	kitty keyboard flags updated in place
 examples/simple/main_test.go::test::TestApp	skipped	-	upstream test is commented out/skipped; golden parity in bubbletea-examples
 examples/simple/main_test.go::test::TestAppInteractive	skipped	-	upstream test is commented out/skipped; golden parity in bubbletea-examples
-exec_test.go::test::TestExecProcessAltscreenNoLeak	missing	-	new in v2.1.2
-exec_test.go::test::TestExecProcessDoesNotLeakViewOutput	missing	-	new in v2.1.2
-exec_test.go::test::TestReleaseTerminalWithNilInputDoesNotWait	missing	-	new in v2.1.2
+exec_test.go::test::TestExecProcessAltscreenNoLeak	ported	spec/exec_spec.cr	exec blanks the view before handing over the terminal (#431)
+exec_test.go::test::TestExecProcessDoesNotLeakViewOutput	ported	spec/exec_spec.cr	exec blanks the view before handing over the terminal (#431)
+exec_test.go::test::TestReleaseTerminalWithNilInputDoesNotWait	ported	spec/exec_spec.cr	release waits for the read loop only when a reader exists
 exec_test.go::test::TestTeaExec	ported	spec/exec_spec.cr	success/failure command table
 exec_test.go::test::TestTeaExecWithNilInput	ported	spec/exec_spec.cr	ExecProcess with WithInput(nil)
 logging_test.go::test::TestLogToFile	partial	spec/logging_spec.cr	Asserts file creation; Go's prefix/output wiring is a documented divergence
-logging_test.go::test::TestLogToFileWithPrefixSpacing	missing	-	new in v2.1.2
+logging_test.go::test::TestLogToFileWithPrefixSpacing	ported	spec/logging_spec.cr	prefix spacing uses the last rune, not the last byte
 options_test.go::test::TestOptions	ported	spec/options_spec.cr	program option coverage
 programstatus_test.go::test::TestCursedRenderer_programStatus	ported	spec/program_status_spec.cr	renderer status lifecycle
 programstatus_test.go::test::TestTranslateProgramStatusSupport	ported	spec/program_status_spec.cr	OSC 7501 support reply translation
-quit_lifecycle_test.go::test::TestProgramQuitBeforeRunPreservesMessages	missing	-	new in v2.1.2
-quit_lifecycle_test.go::test::TestProgramQuitDuringInitialization	missing	-	new in v2.1.2
-quit_lifecycle_test.go::test::TestProgramQuitRespectsFilter	missing	-	new in v2.1.2
-quit_lifecycle_test.go::test::TestProgramQuitUnstarted	missing	-	new in v2.1.2
-quit_lifecycle_test.go::test::TestProgramSendBeforeRunStillWaits	missing	-	new in v2.1.2
+quit_lifecycle_test.go::test::TestProgramQuitBeforeRunPreservesMessages	ported	spec/quit_lifecycle_spec.cr	Quit is a no-op before Run starts
+quit_lifecycle_test.go::test::TestProgramQuitDuringInitialization	ported	spec/quit_lifecycle_spec.cr	Quit during model initialization
+quit_lifecycle_test.go::test::TestProgramQuitRespectsFilter	ported	spec/quit_lifecycle_spec.cr	a filter can reject QuitMsg
+quit_lifecycle_test.go::test::TestProgramQuitUnstarted	ported	spec/quit_lifecycle_spec.cr	Quit before Run does not cancel the program
+quit_lifecycle_test.go::test::TestProgramSendBeforeRunStillWaits	partial	spec/quit_lifecycle_spec.cr	buffered message channel: Send does not block before Run, but the message is still delivered
 renderer_park_test.go::test::TestRendererQuitWhileParked	ported	spec/renderer_park_spec.cr	park/idle frame ticker
 renderer_park_test.go::test::TestRendererStopsTickingWhenIdle	ported	spec/renderer_park_spec.cr	park/idle frame ticker
 renderer_park_test.go::test::TestRendererWakes	ported	spec/renderer_park_spec.cr	park/idle frame ticker
 screen_test.go::test::TestClearMsg	ported	spec/screen_spec.cr	TestClearMsg sequence coverage
-screen_test.go::test::TestIsPlausibleWindowSize	missing	-	new in v2.1.2
+screen_test.go::test::TestIsPlausibleWindowSize	ported	spec/screen_spec.cr	implausible resize reports are ignored
 screen_test.go::test::TestViewModel	ported	spec/screen_spec.cr	view construction parity
 signals_test.go::test::TestHandleSignalsReturnsAfterContextCancelDuringPendingSend	skipped	-	Crystal traps spawn detached fibers; Go goroutine deadlock does not apply
-tea_test.go::test::TestKillDuringStartupRace	missing	-	new in v2.1.2
-tea_test.go::test::TestProgramClosesTraceFile	missing	-	new in v2.1.2
-tea_test.go::test::TestProgramPrintAfterExit	missing	-	new in v2.1.2
+tea_test.go::test::TestKillDuringStartupRace	ported	spec/tea_spec.cr	Kill during startup still stops the program
+tea_test.go::test::TestProgramClosesTraceFile	ported	spec/tea_spec.cr	TEA_TRACE file is opened per run and closed when Run returns
+tea_test.go::test::TestProgramPrintAfterExit	ported	spec/tea_spec.cr	Println/Printf after exit are no-ops
 tea_test.go::test::TestProgressBarStateStringOutOfRange	ported	spec/screen_spec.cr	ProgressBarState#string returns Unknown out of range
 tea_test.go::test::TestTeaBatchMsg	ported	spec/tea_spec.cr	"handles batch messages"
 tea_test.go::test::TestTeaContext	ported	spec/tea_spec.cr	"handles context cancellation"
@@ -58,13 +58,13 @@ tea_test.go::test::TestTeaNoRun	ported	spec/tea_spec.cr	"creates program without
 tea_test.go::test::TestTeaNoTerminalQueriesWithoutInput	ported	spec/terminal_queries_spec.cr	input-dependent queries skipped when input disabled
 tea_test.go::test::TestTeaPanic	ported	spec/tea_spec.cr	"handles panics"
 tea_test.go::test::TestTeaQuit	ported	spec/tea_spec.cr	"quits on command"
-tea_test.go::test::TestTeaRunTwice	missing	-	new in v2.1.2
+tea_test.go::test::TestTeaRunTwice	ported	spec/tea_spec.cr	a program can be run again after Run returned
 tea_test.go::test::TestTeaSend	ported	spec/tea_spec.cr	"sends messages"
 tea_test.go::test::TestTeaSequenceMsg	ported	spec/tea_spec.cr	"handles sequence messages"
 tea_test.go::test::TestTeaSequenceMsgWithBatchMsg	ported	spec/tea_spec.cr	"handles sequence with batch messages"
 tea_test.go::test::TestTeaWaitKill	ported	spec/tea_spec.cr	"waits for kill (waiter fan-out)"
 tea_test.go::test::TestTeaWaitQuit	ported	spec/tea_spec.cr	"waits for quit"
 tea_test.go::test::TestTeaWithFilter	ported	spec/tea_spec.cr	"filters messages"
-tty_linux_test.go::test::TestReleaseRestoreTerminalClosesCancelReader	missing	-	new in v2.1.2
+tty_linux_test.go::test::TestReleaseRestoreTerminalClosesCancelReader	partial	spec/tty_spec.cr	ultraviolet CancelReader owns no descriptor (it flips O_NONBLOCK on the wrapped IO), so the spec guards descriptor count over the whole release/restore cycle
 tty_test.go::test::TestFallbackDimensions	ported	spec/tty_spec.cr	COLUMNS/LINES and 80x24 fallback
 tty_test.go::test::TestProgramNonTTYDimensions	ported	spec/tty_spec.cr	non-tty output keeps configured size

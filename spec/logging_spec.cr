@@ -115,4 +115,45 @@ describe "Logging" do
       end
     end
   end
+  describe "log_to_file_with prefix spacing" do
+    # Port of Go test TestLogToFileWithPrefixSpacing.
+    it "adds a space only when the prefix needs one" do
+      cases = [
+        {"empty", "", ""},
+        {"missing space", "prefix", "prefix "},
+        {"ASCII space", "prefix ", "prefix "},
+        {"non-breaking space", "prefix\u00a0", "prefix\u00a0"},
+        {"ideographic space", "prefix\u3000", "prefix\u3000"},
+      ]
+
+      cases.each do |name, prefix, want|
+        temp_dir = File.tempname("tea-logging")
+        Dir.mkdir_p(temp_dir)
+        begin
+          logger = TestLogOptionsSetter.new
+          file = Tea.log_to_file_with(File.join(temp_dir, "log.txt"), prefix, logger)
+          file.close
+          logger.prefix.should eq(want), name
+        ensure
+          FileUtils.rm_rf(temp_dir) if Dir.exists?(temp_dir)
+        end
+      end
+    end
+  end
+end
+
+# Records what log_to_file_with configures, standing in for Go's *log.Logger.
+private class TestLogOptionsSetter
+  include Tea::LogOptionsSetter
+
+  property output : IO? = nil
+  property prefix : String = ""
+
+  def set_output(output : IO) : Nil
+    @output = output
+  end
+
+  def set_prefix(prefix : String) : Nil
+    @prefix = prefix
+  end
 end
