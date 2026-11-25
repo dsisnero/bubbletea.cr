@@ -2,6 +2,17 @@
 # Ported from Go renderer.go
 
 module Tea
+  # Width methods, mirroring Go's `ansi.WcWidth` and `ansi.GraphemeWidth`.
+  # Crystal's `ultraviolet` represents a width method as a proc, so the port
+  # keeps one canonical proc per method and compares against it: the renderer
+  # has to know which method the cell buffer measures with (see `#start` and
+  # `#insert_above`), and Go compares an enum there.
+  def self.wcwidth_method : Ultraviolet::WidthMethod
+    Ultraviolet::DEFAULT_WIDTH_METHOD
+  end
+
+  GRAPHEME_WIDTH_METHOD = ->(value : String) { Ansi.string_width(Ansi::Method::GraphemeWidth, value) }
+
   # Default and max framerate constants
   DEFAULT_FPS =  60
   MAX_FPS     = 120

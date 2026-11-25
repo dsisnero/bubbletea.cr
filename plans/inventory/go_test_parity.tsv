@@ -4,17 +4,17 @@ commands_test.go::test::TestBatch	ported	spec/commands_spec.cr	Batch nil/mixed c
 commands_test.go::test::TestEvery	ported	spec/commands_spec.cr	Every delivery
 commands_test.go::test::TestSequence	ported	spec/commands_spec.cr	Sequence mixed nil semantics
 commands_test.go::test::TestTick	ported	spec/commands_spec.cr	Tick delivery
-cursed_renderer_test.go::test::TestCursedRendererDrawsChangedEmptyAndTallViews	missing	-	new in v2.1.2
-cursed_renderer_test.go::test::TestCursedRendererEnablesUnicodeModeForGraphemeWidth	missing	-	new in v2.1.2
-cursed_renderer_test.go::test::TestCursedRendererResumeRestoresUnicodeMode	missing	-	new in v2.1.2
-cursed_renderer_test.go::test::TestCursedRendererSkipsUnchangedEmptyAndTallViews	missing	-	new in v2.1.2
-cursed_renderer_test.go::test::TestCursedRendererSkipsUnchangedView	missing	-	new in v2.1.2
-cursed_renderer_test.go::test::TestCursedRendererWcWidthDoesNotEnableUnicodeMode	missing	-	new in v2.1.2
-cursed_renderer_test.go::test::TestCursedRenderer_insertAboveBeforeFirstFlush	missing	-	new in v2.1.2
-cursed_renderer_test.go::test::TestCursedRenderer_insertAboveLineBoundaries	missing	-	new in v2.1.2
-cursed_renderer_test.go::test::TestCursedRenderer_insertAboveUsesActiveWidthMethod	missing	-	new in v2.1.2
+cursed_renderer_test.go::test::TestCursedRendererDrawsChangedEmptyAndTallViews	ported	spec/cursed_renderer_spec.cr	v2.1.2 renderer redraw decisions
+cursed_renderer_test.go::test::TestCursedRendererEnablesUnicodeModeForGraphemeWidth	ported	spec/cursed_renderer_spec.cr	v2.1.2 renderer redraw decisions
+cursed_renderer_test.go::test::TestCursedRendererResumeRestoresUnicodeMode	ported	spec/cursed_renderer_spec.cr	v2.1.2 renderer redraw decisions
+cursed_renderer_test.go::test::TestCursedRendererSkipsUnchangedEmptyAndTallViews	ported	spec/cursed_renderer_spec.cr	v2.1.2 renderer redraw decisions
+cursed_renderer_test.go::test::TestCursedRendererSkipsUnchangedView	ported	spec/cursed_renderer_spec.cr	v2.1.2 renderer redraw decisions
+cursed_renderer_test.go::test::TestCursedRendererWcWidthDoesNotEnableUnicodeMode	ported	spec/cursed_renderer_spec.cr	v2.1.2 renderer redraw decisions
+cursed_renderer_test.go::test::TestCursedRenderer_insertAboveBeforeFirstFlush	ported	spec/cursed_renderer_spec.cr	v2.1.2 renderer redraw decisions
+cursed_renderer_test.go::test::TestCursedRenderer_insertAboveLineBoundaries	ported	spec/cursed_renderer_spec.cr	v2.1.2 renderer redraw decisions
+cursed_renderer_test.go::test::TestCursedRenderer_insertAboveUsesActiveWidthMethod	ported	spec/cursed_renderer_spec.cr	v2.1.2 renderer redraw decisions
 cursed_renderer_test.go::test::TestCursedRenderer_mouseVsFlush	ported	spec/tea_spec.cr	on_mouse vs flush race regression (upstream #1690)
-cursed_renderer_test.go::test::TestCursedRenderer_resizeStaleFrame	missing	-	new in v2.1.2
+cursed_renderer_test.go::test::TestCursedRenderer_resizeStaleFrame	ported	spec/cursed_renderer_spec.cr	v2.1.2 renderer redraw decisions
 cursed_renderer_test.go::test::TestCursedRenderer_restoresKittyKeyboardStack	ported	spec/cursed_renderer_spec.cr	kitty keyboard stack restore across stop/start and screen switches
 cursed_renderer_test.go::test::TestCursedRenderer_updatesKittyKeyboardFlagsInPlace	ported	spec/cursed_renderer_spec.cr	kitty keyboard flags updated in place
 examples/simple/main_test.go::test::TestApp	skipped	-	upstream test is commented out/skipped; golden parity in bubbletea-examples

@@ -64,6 +64,9 @@ module Tea
     # Pending erase: an erase was queued but not yet drained by flush.
     @pending_erase : Bool = false
 
+    # A resize occurred and we are waiting for render to supply the new View.
+    @view_stale : Bool = false
+
     # Whether input is disabled, in which case keyboard enhancement queries
     # are pointless and would leak terminal responses after exit.
     @no_input : Bool = false
@@ -134,6 +137,12 @@ module Tea
     def start
       @mutex.synchronize do
         @starting = true
+
+        # close disables Unicode mode; restore it for negotiated grapheme
+        # widths.
+        if @cellbuf.method == GRAPHEME_WIDTH_METHOD
+          @scr.write_string(Ansi::SetModeUnicodeCore)
+        end
 
         return unless last = @last_view
 
@@ -348,6 +357,10 @@ module Tea
     # Implements renderer interface
     def flush(closing : Bool) : Tuple(Bool, Exception?)
       @mutex.synchronize do
+        # A resize invalidated the frame; wait for render to supply the new one
+        # so a tick in the race window cannot draw the stale view.
+        next({false, nil}) if !closing && @view_stale
+
         view = @view
         last_view = @last_view
         frame_width = @width
@@ -361,11 +374,22 @@ module Tea
 
         frame_area = Ultraviolet.rect(0, 0, frame_width, frame_height)
 
+        # An empty screen buffer has zero width as well as zero height.
+        if frame_area.dy == 0
+          frame_area = Ultraviolet.rect(frame_area.min.x, frame_area.min.y, 0, 0)
+        end
+
         if @starting && @hard_tabs
           @scr.write_string(Ansi::SetTabEvery8Columns)
         end
 
-        if !@starting && !closing && !@pending_erase && last_view && view_equals(last_view, view) && frame_area == @cellbuf.bounds
+        # Oversized inline frames retain only the rows that fit on the screen.
+        held = frame_area
+        if held.max.y > @height
+          held = Ultraviolet.rect(held.min.x, held.min.y, held.dx, @height - held.min.y)
+        end
+
+        if !@starting && !closing && !@pending_erase && last_view && view_equals(last_view, view) && held == @cellbuf.bounds
           # No changes, nothing to do.
           next({false, nil})
         end
@@ -592,6 +616,7 @@ module Tea
     def render(view : View)
       @mutex.synchronize do
         @view = view
+        @view_stale = false
       end
     end
 
@@ -619,7 +644,9 @@ module Tea
         scr.scroll_optim = true
       {% end %}
       @scr = scr
-      @cellbuf = Ultraviolet::ScreenBuffer.new(@width, @height)
+      # Go's reset only rebuilds the terminal renderer, so the negotiated width
+      # method survives a stop/start cycle; keep it across the new buffer.
+      @cellbuf = Ultraviolet::ScreenBuffer.new(@width, @height, @cellbuf.method)
       # Go parity: reset keeps last_view so stop/start can re-push the
       # keyboard stack entry and restore the previous view state.
     end
@@ -633,6 +660,12 @@ module Tea
         w = @cellbuf.width
         h = @cellbuf.height
         _x, y = @scr.position
+        # Before the first flush, the cell buffer still has the terminal height
+        # rather than the height of the current inline view.
+        if @last_view.nil? && !@view.alt_screen?
+          h = Ultraviolet::StyledString.new(@view.content).height
+          y = 0 if y < 0
+        end
 
         @buf << "\r"
         down = h - y - 1
@@ -641,9 +674,13 @@ module Tea
         lines = content.split('\n', remove_empty: false)
         offset = lines.size
         lines.each do |line|
-          line_width = Ansi.string_width(Ansi::Method::GraphemeWidth, line)
+          # Measure with the active screen buffer's width method: when the
+          # terminal doesn't enable Unicode-core mode the buffer stays on
+          # WcWidth, and grapheme semantics would count a different number of
+          # wrapped lines than the renderer (issue #1802).
+          line_width = @cellbuf.width_method.call(line)
           if w > 0 && line_width > w
-            offset += (line_width // w)
+            offset += (line_width - 1) // w
           end
         end
 
@@ -652,8 +689,10 @@ module Tea
         @buf << Ansi.cursor_up(up)
         @buf << Ansi.insert_line(offset)
         lines.each do |line|
-          @buf << line
+          # Erase first: erasing after the line would delete its last cell when
+          # the line exactly fills the width.
           @buf << Ansi::EraseLineRight
+          @buf << line
           @buf << "\r\n"
         end
 
@@ -685,6 +724,7 @@ module Tea
         @height = height
         @scr.resize(width, height)
         @pending_erase = true
+        @view_stale = true
       end
     end
 
@@ -706,12 +746,17 @@ module Tea
     def set_width_method(method : Ultraviolet::WidthMethod)
       @mutex.synchronize do
         if method != @cellbuf.method
-          if method == Ultraviolet::DEFAULT_WIDTH_METHOD
-            @scr.write_string(Ansi::ResetModeUnicodeCore)
-            @unicode_core_mode = false
-          else
+          if method == GRAPHEME_WIDTH_METHOD
+            # Turn on Unicode mode (2027) for accurate grapheme width
+            # calculation.
             @scr.write_string(Ansi::SetModeUnicodeCore)
             @unicode_core_mode = true
+          else
+            # Turn off Unicode mode when switching away from grapheme width
+            # calculation: some terminals keep rendering characters incorrectly
+            # while it stays on.
+            @scr.write_string(Ansi::ResetModeUnicodeCore)
+            @unicode_core_mode = false
           end
         end
         @cellbuf.method = method

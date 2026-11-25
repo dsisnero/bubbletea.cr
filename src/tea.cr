@@ -584,8 +584,7 @@ module Tea
               if msg.mode == 2026 && msg.value != 0
                 @renderer.try &.syncd_updates=(true)
               elsif msg.mode == 2027
-                grapheme_width = ->(value : String) { Ansi.string_width(Ansi::Method::GraphemeWidth, value) }
-                @renderer.try &.set_width_method(grapheme_width)
+                @renderer.try &.set_width_method(GRAPHEME_WIDTH_METHOD)
               end
             when WindowSizeMsg
               @renderer.try &.resize(msg.width, msg.height)
