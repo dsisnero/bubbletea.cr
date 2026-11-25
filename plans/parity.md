@@ -22,7 +22,7 @@ inventory_dir: "plans/inventory/"
 `math/rand` stream, and the fixes they forced. Every parity golden is generated
 from the pinned Go sources by `bubbletea-examples/goldens` — a small Go module
 with one harness per example — the submodule builds against this repository's
-`HEAD`, and its suite reports 85 examples, 0 failures, 8 pending.
+`HEAD`, and its suite reports 85 examples, 0 failures, 7 pending.
 
 - **Dependencies are current and the oracle matches them**: `ultraviolet`
   **1.1.7** (root and submodule), `bubbles` **v2.2.2** (tag), `vendor/bubbles`
@@ -61,6 +61,12 @@ with one harness per example — the submodule builds against this repository's
   scripts two fixed-duration job completions with `Init` nil and the
   completion's command dropped, so neither the spinner tick nor a random
   100-998ms pretend process is in play.
+- **`doom_fire` is ported and green** — the real palette rendering (ANSI 256
+  colours, `▀` with the upper pixel as foreground and the lower as background),
+  Go's `rand.Intn(3)` spread through the shared RNG helper, the upstream
+  `height * 2` grid, and Go's rounded-duration footer. Its capture scripts four
+  ticks with `Init` nil and the returned tick dropped, and pins the model's
+  elapsed clock so the footer cannot flip between "0s" and "1s".
 - **`clickable` is ported and green** — the real lipgloss layer compositor:
   a placed whitespace-filled background layer, one layer per dialog with a
   button layer inside it, `View#on_mouse` resolving presses through
@@ -103,27 +109,19 @@ Earlier in the same stretch the raw-OSC program-status fallback was deleted, the
 support query was split from the reply (`RequestProgramStatusSupportMsg`), and
 the v2 control-sequence fixture was re-derived from Go.
 
-**Current focus:** port the two remaining approximation examples, and close the
-documented `pending` specs; **`v2.1.0` is not tagged yet** and must not be until
-they are done. `tui_daemon_combo`, `split_editors` and `clickable` landed with
-their Go goldens, so `doom_fire` is next.
+**Current focus:** port the last approximation example (`list_fancy`) and close
+the documented `pending` specs; **`v2.1.0` is not tagged yet** and must not be
+until they are done. `tui_daemon_combo`, `split_editors`, `clickable` and
+`doom_fire` landed with their Go goldens, so `list_fancy` is next.
 
 **Next up (in order):**
 
-1. **Port the two remaining approximation examples properly** — `doom_fire`
-   and `list_fancy` are not missing a capture harness; they are *approximations*
-   of the Go example, so there is nothing faithful to capture. Line counts
-   against the pin:
-
-   | example | Crystal | Go | main gaps |
-   | --- | --- | --- | --- |
-   | `doom_fire` | 116 | 133 | palette/rand + tick pacing |
-   | `list_fancy` | 317 | 476 | list delegate/pagination styling |
-
-   Work smallest-first, one example per commit, in this order: `doom_fire` →
-   `list_fancy`. `textinputs`, `tui_daemon_combo`, `split_editors` and
-   `clickable` are done and are the shape to follow: rewrite the example
-   against
+1. **Port `list_fancy`** — the last approximation (317 lines against the pin's
+   476) and its main gaps are list delegate/pagination styling. Its own spec
+   already fails only because the model is an approximation; `list_fancy H->a`
+   is green, so the RNG is not the problem. `textinputs`, `tui_daemon_combo`,
+   `split_editors`, `clickable` and `doom_fire` are done and are the shape to
+   follow: rewrite the example against
    `vendor/bubbletea` at the pin, add `goldens/<name>/harness.go`, run
    `python3 goldens/generate.py <name>`, flip the spec to `it`. If a capture
    turns out timing-dependent, use the `textinputs` recipe: wrap the model so
@@ -136,7 +134,7 @@ their Go goldens, so `doom_fire` is next.
    `rand.Seed(1)` and their models use the helper rather than a seeded
    `Random`.
 
-2. **Close the documented `pending` specs** (the exact 8 are listed below):
+2. **Close the documented `pending` specs** (the exact 7 are listed below):
 
    - `paginator` and `textarea` — capture a scheduling-dependent frame count and
      need a normalized comparison instead of byte equality (one shared helper;
@@ -162,16 +160,15 @@ their Go goldens, so `doom_fire` is next.
    `vendor/bubbletea` `f9df43c` with ultraviolet `6b8d4ba` and `8ecbcf0`; the
    spec records the recipe.
 
-### Exact pending inventory (8)
+### Exact pending inventory (7)
 
-`spec/canvas_spec.cr` (teatest, needs flags + shard) · `doom_fire` ·
-`focus_blur` · `list_fancy` · `paginator` · `set_terminal_color` · `space` ·
-`textarea`.
+`spec/canvas_spec.cr` (teatest, needs flags + shard) · `focus_blur` ·
+`list_fancy` · `paginator` · `set_terminal_color` · `space` · `textarea`.
 
 Green and worth keeping green: `pager` (was blocked on `bubbles.1`),
 `textinputs`, `dynamic_textarea`, `file_picker`, `capability`,
 `list_fancy H->a` (was blocked on Go's RNG stream), `tui_daemon_combo`,
-`split_editors` and `clickable`.
+`split_editors`, `clickable` and `doom_fire`.
 
 ### Resume in one line
 
@@ -179,7 +176,7 @@ Read this block, then from the repository root run `make format`,
 `make lint`, `make test`, `make check-parity`, `make parity-specs`,
 `make build-examples`, and in `bubbletea-examples` (with `lib/bubbletea` pinned
 to this repository's `HEAD`) `crystal spec` — expect 160 library examples and
-85 example specs, 0 failures, 8 pending. Then start at **Next up** item 1.
+85 example specs, 0 failures, 7 pending. Then start at **Next up** item 1.
 
 Work that must not be done here: `lib/` is patched and released separately, so
 write shard bugs up in `shards_issues/<shard>.<n>.md` instead of editing it
@@ -220,7 +217,7 @@ views`), and `textinputs` is green.
 | Upstream v2.0.10 upgrade | Complete | [Plan](bubbletea-v2.0.10-update.md) |
 | Upstream v2.1.0 upgrade | Complete | [Plan](bubbletea-v2.1.0-update.md) |
 | Program Status Protocol | Complete | OSC 7501 types/encoder from `ansi`, replies typed by `ultraviolet` |
-| Example parity | 63 of 64 files, 61 faithful | 63 examples have a Crystal file and `glamour` is blocked on its shard; of those, two (`doom_fire`, `list_fancy`) are still approximations that need a real port. Goldens are generated from the pinned Go sources by `bubbletea-examples/goldens`, with `vendor/bubbles` replaced in — see Next up. Examples whose frames contain random draws replay Go's `math/rand` stream through `src/support/go_rand.cr` |
+| Example parity | 63 of 64 files, 62 faithful | 63 examples have a Crystal file and `glamour` is blocked on its shard; of those, only `list_fancy` is still an approximation that needs a real port. Goldens are generated from the pinned Go sources by `bubbletea-examples/goldens`, with `vendor/bubbles` replaced in — see Next up. Examples whose frames contain random draws replay Go's `math/rand` stream through `src/support/go_rand.cr` |
 | Lint baseline | Complete | `make lint` — 0 findings |
 | Test-ledger audit | Complete | 37 ported, 3 skipped, 0 missing |
 
@@ -245,7 +242,7 @@ views`), and `textinputs` is green.
   against this `src/`; the 25 that need the `bubbles` shard are skipped by
   design)
 - `bubbletea-examples` `crystal spec` (with `lib/bubbletea` pinned to this
-  repository's `HEAD`) — pass, 85 examples, 8 pending, 0 failures
+  repository's `HEAD`) — pass, 85 examples, 7 pending, 0 failures
 - Ledgers: port 372 `ported` / 1 `partial` / 240 `skipped` (example programs
   live in the submodule); source 336 `mapped` / 237 `skipped`; tests
   36 `ported` / 1 `partial` / 3 `skipped`
