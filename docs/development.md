@@ -64,7 +64,7 @@ Read [Resuming Work](resuming.md) first. Current focus and next work live in
 | `make lint` | Run ameba linter (auto-fix then verify) |
 | `make test` | Run all Crystal specs |
 | `make clean` | Remove temporary files and build artifacts |
-| `make build-examples` | Build submodule examples against local `src/` into `./temp/examples` (skips `bubbles` examples) |
+| `make build-examples` | Build every submodule example against local `src/` into `./temp/examples` (`bubbles` is a development dependency) |
 | `make check-port-inventory` | Check the per-symbol port ledger (canonical parity skill) |
 | `make check-source-parity` | Check the per-symbol source ledger (canonical parity skill) |
 | `make check-test-parity` | Check the per-symbol test ledger (canonical parity skill) |

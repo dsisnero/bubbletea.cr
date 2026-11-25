@@ -49,3 +49,14 @@ development_dependencies:
     version: ~> 1.0
   perf_tools:
     github: crystal-lang/perf-tools
+  # Widgets ported from charmbracelet/bubbles. Only the examples under
+  # bubbletea-examples/ use it (`make build-examples`), so it stays a
+  # development dependency: applications that want the widgets declare it
+  # themselves, and this shard keeps no runtime dependency on it.
+  #
+  # bubbles depends on bubbletea (this shard), so `shards install` also drops a
+  # published copy in `lib/bubbletea`. `make build-examples` puts `src/` first on
+  # CRYSTAL_PATH so examples still compile against the working tree.
+  bubbles:
+    github: dsisnero/bubbles
+    tag: v2.2.2

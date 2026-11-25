@@ -191,9 +191,10 @@ views`), and `textinputs` is green.
 - `make test` — pass (195 examples, 0 failures)
 - `make check-parity` — pass (PARITY_DISCOVERY_BACKEND=regex)
 - `make parity-specs` — pass (4 examples, 0 failures)
-- `make build-examples` — pass after a forced rebuild (36 examples compile
-  against this `src/`; the 25 that need the `bubbles` shard are skipped by
-  design)
+- `make build-examples` — pass after a forced rebuild (all 64 examples compile
+  against this `src/`; `bubbles` is a development dependency pinned to the
+  `v2.2.2` tag, and the target puts `src/` first on `CRYSTAL_PATH` so the
+  published `lib/bubbletea` copy cannot shadow the working tree)
 - `bubbletea-examples` `crystal spec` (with `lib/bubbletea` synced to this
   repository's `HEAD`) — pass, 85 examples, 4 pending, 0 failures
 - Ledgers (re-based to `v2.1.2`): port 372 `ported` / 1 `partial` / 240
@@ -201,8 +202,7 @@ views`), and `textinputs` is green.
   `skipped`; tests 62 `ported` / 3 `partial` / 3 `skipped`
 - Pins: `vendor/bubbletea` `v2.1.2` (`38ddf5f`, previous `v2.1.0` `f9df43c`),
   `vendor/bubbles` `v2.2.2`, `ultraviolet` `1.1.11`, `ansi` `bd66c99`. The port
-  itself is still v2.1.0 behaviour; see the
-  [update plan](bubbletea-v2.1.2-update.md)
+  implements v2.1.2; see the [update plan](bubbletea-v2.1.2-update.md)
 - Fixtures: `spec/parity/v2_control_sequences_spec.cr` is re-derived from Go and
   verified against the pinned sources, `spec/startup_shutdown_sequences_spec.cr`
   pins Go's exact startup/shutdown bytes for a fast-quit program, and the example

@@ -35,10 +35,14 @@ make parity-specs            # run parity specs with local caches
 make parity-shell            # print the parity environment setup command
 ```
 
-`make build-examples` compiles the `bubbletea-examples` sources against this
+`make build-examples` compiles every `bubbletea-examples` source against this
 repository's `src/` and `lib/` into `./temp/examples`, so it does not need the
-submodule's own (currently stale) lockfile. Examples that require `bubbles`
-are skipped because that shard is a separate port and not a dependency here.
+submodule's own (currently stale) lockfile. `bubbles` is a **development
+dependency** (pinned to the `v2.2.2` tag) so the widget examples compile here
+too; because `bubbles` depends on this shard, `shards install` also drops a
+published copy in `lib/bubbletea`, and the target puts `src/` first on
+`CRYSTAL_PATH` so examples always compile against the working tree. The library
+keeps no runtime dependency on `bubbles`.
 
 ## Docs
 

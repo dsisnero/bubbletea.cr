@@ -10,10 +10,14 @@ export PORT_PARSER
 PARITY_SPECS := $(wildcard spec/*_parity_spec.cr) $(wildcard spec/parity)
 EXAMPLE_SRC_DIR := bubbletea-examples/src
 EXAMPLE_OUT := $(abspath ./temp/examples)
-EXAMPLE_CRYSTAL_PATH := $(abspath lib):$(abspath src):$(shell crystal env CRYSTAL_PATH)
+# `src/` first: `shards install` fetches `bubbles`, which depends on this shard,
+# so a published copy lands in `lib/bubbletea`. Examples must compile against the
+# working tree, not that copy.
+EXAMPLE_CRYSTAL_PATH := $(abspath src):$(abspath lib):$(shell crystal env CRYSTAL_PATH)
 EXAMPLE_SRCS := $(filter-out $(EXAMPLE_SRC_DIR)/bubbletea-examples.cr,$(wildcard $(EXAMPLE_SRC_DIR)/*.cr))
 # Shards not present in ./lib: examples requiring them are skipped, not failed.
-# `bubbles` is a separate port and is not a dependency of this shard.
+# `bubbles` is a development dependency (see shard.yml), so nothing is skipped
+# on a normal checkout; the list keeps the target usable without it.
 EXAMPLE_MISSING_SHARDS := bubbles
 export CRYSTAL_CACHE_DIR := $(CACHE_ROOT)/crystal
 export SHARDS_CACHE_PATH := $(CACHE_ROOT)/shards
