@@ -240,9 +240,9 @@ See [Development Guide](docs/development.md) for full setup.
 ## Upstream Parity
 
 This port tracks upstream `github.com/charmbracelet/bubbletea` at **v2.1.2**
-(revision `38ddf5f`; previous baseline `v2.1.0` `f9df43c`). The port itself is
-still v2.1.0 behaviour — [plans/bubbletea-v2.1.2-update.md](plans/bubbletea-v2.1.2-update.md)
-carries the work to close that gap. See [Porting Parity](docs/porting-parity.md)
+(revision `38ddf5f`; previous baseline `v2.1.0` `f9df43c`), and the port itself
+implements that baseline — [plans/bubbletea-v2.1.2-update.md](plans/bubbletea-v2.1.2-update.md)
+records what the upgrade covered. See [Porting Parity](docs/porting-parity.md)
 for the current inventory and drift checks.
 
 ## Contributing

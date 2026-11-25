@@ -14,8 +14,8 @@ explains the upstream tracking model.
 
 - **Repository**: `github.com/charmbracelet/bubbletea`
 - **Pinned revision**: `38ddf5f58cfb4d14bfe607bcac5af502ab9ed6d6` (`v2.1.2`;
-  previous baseline `v2.1.0` `f9df43c` — the port itself is still that behaviour,
-  see [the update plan](../plans/bubbletea-v2.1.2-update.md))
+  previous baseline `v2.1.0` `f9df43c` — the port implements v2.1.2, see
+  [the update plan](../plans/bubbletea-v2.1.2-update.md))
 - **Import mode**: `submodule`
 - **Upstream path**: `vendor/bubbletea`
 
