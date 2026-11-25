@@ -190,8 +190,8 @@ the v2 control-sequence fixture was re-derived from Go.
 4. **Re-derive the control-sequence fixture if either pin moves** —
    `spec/parity/v2_control_sequences_spec.cr` was verified against
    `vendor/bubbletea` `f9df43c` with ultraviolet `6b8d4ba` and `8ecbcf0`, and
-   re-verified after the shard bump to ultraviolet `1.1.9` (vendored `8ecbcf0`)
-   and `ansi` `4b19c7b`; the spec records the recipe.
+   re-verified after the shard bumps to ultraviolet `1.1.11` (vendored
+   `8ecbcf0`) and `ansi` `bd66c99`; the spec records the recipe.
 
 ### Exact pending inventory (4)
 
@@ -256,10 +256,10 @@ views`), and `textinputs` is green.
 
 ### Last known state (2026-11-24)
 
-- Dependencies: `ultraviolet` `1.1.9` (root and submodule; `Terminal` is a
+- Dependencies: `ultraviolet` `1.1.11` (root and submodule; `Terminal` is a
   facade over `TerminalScreen`, which Bubble Tea does not use — its renderer is
   built the way `vendor/bubbletea` `cursed_renderer.go` `reset()` builds it, so
-  patch releases need no renderer change), `ansi` at `4b19c7b` (1.1.9 moved
+  patch releases need no renderer change), `ansi` at `bd66c99` (1.1.9 moved
   the grapheme splitter into `ansi`: Go segments with `uniseg` in the decoder
   and `uax29` on screen, and the port now calls
   `Ansi::Grapheme.cluster_end` in both modes; boundaries are unchanged),
