@@ -70,6 +70,22 @@ coverage, the two examples with no oracle, and the one example that has no shard
    first (CR/LF, cursor motion, `ED`/`EL`/`ECH`/`DCH`/`ICH`, IRM, wide cells).
 
 **Recently completed, with the parts that matter later:**
+- **`tree` and `viewport` oracles** — the two port-only examples had no golden.
+  Their harness packages now carry checked-in `model.go` files that rebuild the
+  same widget models on the pinned `vendor/bubbles` sources, so the oracle is
+  upstream behaviour rather than a snapshot of this port; `generate.py` skips
+  re-materialisation when the upstream directory is absent and refuses to run
+  without the model. Both match byte for byte (590 and 1390 bytes).
+- **Golden reproducibility** — all 67 TUI goldens regenerate through
+  `goldens/generate.py`, verified by running the whole set twice. `tabs` and
+  `table_arrows_esc` needed `CAPTURE_ALIASES` (their goldens are not named after
+  the harness); `pipe_no_input` is an explicit exception (the example's no-stdin
+  message, not a TUI capture).
+- **`table` fixture repaired** — the capture pinned a header-only box because the
+  spec's model omitted `with_width` where upstream passes `WithWidth(42)`, which
+  also made the arrows/esc golden byte-identical to the plain one. With the width
+  restored the two goldens differ (`table` 784 bytes with the five rows,
+  `table_arrows_esc` 878), and the port matches both.
 - **v2.1.2 port** — renderer parking (`e4d617e`), the redraw decisions
   (`94d45c8`, `6b30ecf`, `4853fda`, `df137de`, `bd09ae6`), Unicode-mode resume
   (`8675fd8`), the lifecycle and terminal-restore fixes, exec's `clearView`
