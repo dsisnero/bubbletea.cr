@@ -24,9 +24,9 @@ inventory_dir: "plans/inventory/"
 **Recently completed:** the whole **v2.1.2 port** (all 24 upstream commits, 28
 new upstream tests), a full golden regeneration against the new pin, and the
 `v2.1.2` release prep (version, changelog entry, tag message — the tag itself is
-deliberately not created yet). Every upstream example except `glamour` is a
-faithful port with a Go golden, the library suite is **195 examples**, and the
-submodule suite is **85 examples, 0 failures, 4 pending**.
+deliberately not created yet). Every example file now has a parity spec and a Go
+golden, `glamour` excepted (it needs a shard); the library suite is **195
+examples**, and the submodule suite is **87 examples, 0 failures, 4 pending**.
 
 **Baseline.** Upstream pin, port, and every golden are now **v2.1.2**
 (`38ddf5f`). Details: [update plan](bubbletea-v2.1.2-update.md) ·
@@ -64,10 +64,7 @@ coverage, the two examples with no oracle, and the one example that has no shard
    shard's configured dir, and `spec/golden/canvas.golden` is the file it wants
    (the existing `spec/golden/canvas.go.golden` is the Go byte capture).
 3. **`glamour`** — blocked until a `glamour` Crystal shard exists.
-4. **Decide `tree` and `viewport`** — the only example files with no parity spec
-   and no golden; neither has an upstream counterpart, so there is no Go capture
-   to generate against (see "Two examples with no golden at all").
-5. **Re-open the three spec pendings only with a comparator** — `space`,
+4. **Re-open the three spec pendings only with a comparator** — `space`,
    `textarea` and `focus_blur` stay `pending` with their recorded reasons until a
    shard can parse renderer output; a screen-level comparator must be unit-tested
    first (CR/LF, cursor motion, `ED`/`EL`/`ECH`/`DCH`/`ICH`, IRM, wide cells).
@@ -132,26 +129,30 @@ screens. If it is picked up again, unit-test the model first (CR/LF, cursor
 motion, `ED`/`EL`/`ECH`/`DCH`/`ICH`, IRM, wide cells) and only then point the
 three specs at it.
 
-### Two examples with no golden at all (not upstream)
+### The two port-only examples now have Go oracles
 
-`tree` and `viewport` are the only files in `bubbletea-examples/src/` without a
-`*_parity_spec.cr` and a `spec/golden/<name>.go.golden`. Neither has an upstream
-counterpart — `vendor/bubbletea/examples/` has no `tree` or `viewport` directory
-— so there is no Go capture to generate a golden against; both do compile with
-the rest (`make build-examples`). Decide whether to drop them or give them a
-golden from a different oracle.
+`tree` and `viewport` have no upstream counterpart — `vendor/bubbletea/examples/`
+has no such directories — so `generate.py` has nothing to materialise for them.
+Instead each harness package (`goldens/tree`, `goldens/viewport`) carries a
+**checked-in `model.go`** that rebuilds the same widget model the Crystal example
+builds, on the pinned `vendor/bubbles` sources; `generate.py` skips
+re-materialisation when the upstream directory is absent and refuses to run if
+the checked-in model is missing. The oracle is therefore upstream widget
+behaviour, not a snapshot of this port, and both examples match it byte for byte
+(`tree` 590 bytes, `viewport` 1390 bytes, stable across repeated runs).
 
 Green and worth keeping green: every other example, including `pager`,
 `textinputs`, `dynamic_textarea`, `file_picker`, `capability`, `list_fancy` and
 its `H->a` variant, `tui_daemon_combo`, `split_editors`, `clickable`,
-`doom_fire`, `paginator` and `set_terminal_color`.
+`doom_fire`, `paginator`, `set_terminal_color`, and the port-only `tree` and
+`viewport`.
 
 ### Resume in one line
 
 From the repository root run `make format`, `make lint`, `make test`,
 `make check-parity`, `make parity-specs`, `make build-examples`, and in
 `bubbletea-examples` (with `lib/bubbletea` synced to this repository's `HEAD`)
-`crystal spec` — expect **195 library examples**, **85 example specs, 0 failures,
+`crystal spec` — expect **195 library examples**, **87 example specs, 0 failures,
 4 pending** and every parity gate green. Then start at **Next up** item 1 (verify,
 then tag `v2.1.2` — the tag does not exist yet).
 
@@ -191,7 +192,7 @@ views`), and `textinputs` is green.
 | Upstream v2.1.0 upgrade | Complete | [Plan](bubbletea-v2.1.0-update.md) |
 | Upstream v2.1.2 upgrade | Complete | [Plan](bubbletea-v2.1.2-update.md) |
 | Program Status Protocol | Complete | OSC 7501 types/encoder from `ansi`, replies typed by `ultraviolet` |
-| Example parity | 63 of 64 files, all faithful | 63 examples have a Crystal file and every one is a faithful port with a Go golden, except `glamour`, which is blocked on its shard. Goldens are generated from the pinned Go sources by `bubbletea-examples/goldens`, with `vendor/bubbles` replaced in — see Next up. Examples whose frames contain random draws replay Go's `math/rand` stream through `src/support/go_rand.cr` |
+| Example parity | 65 of 65 files, all with a Go golden | Every example file has a Crystal port, a parity spec and a Go golden, except `glamour`, which is blocked on its shard. Goldens are generated from the pinned Go sources by `bubbletea-examples/goldens`, with `vendor/bubbles` replaced in; the two port-only examples (`tree`, `viewport`) use checked-in Go models so their oracle is upstream widget behaviour. Examples whose frames contain random draws replay Go's `math/rand` stream through `src/support/go_rand.cr` |
 | Lint baseline | Complete | `make lint` — 0 findings |
 | Test-ledger audit | Complete | 62 `ported` / 3 `partial` / 3 `skipped`, no `missing` rows |
 
@@ -223,7 +224,7 @@ views`), and `textinputs` is green.
   `v2.2.2` tag, and the target puts `src/` first on `CRYSTAL_PATH` so the
   published `lib/bubbletea` copy cannot shadow the working tree)
 - `bubbletea-examples` `crystal spec` (with `lib/bubbletea` synced to this
-  repository's `HEAD`) — pass, 85 examples, 4 pending, 0 failures
+  repository's `HEAD`) — pass, 87 examples, 4 pending, 0 failures
 - Ledgers (re-based to `v2.1.2`): port 372 `ported` / 1 `partial` / 240
   `skipped` (example programs live in the submodule); source 336 `mapped` / 237
   `skipped`; tests 62 `ported` / 3 `partial` / 3 `skipped`
