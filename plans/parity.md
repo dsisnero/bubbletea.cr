@@ -1,6 +1,6 @@
 ---
 upstream_repo: "github.com/charmbracelet/bubbletea"
-pinned_revision: "f9df43c4f2c021d8740a2628d59cd810a862eb98"
+pinned_revision: "38ddf5f58cfb4d14bfe607bcac5af502ab9ed6d6"
 import_mode: "submodule"
 upstream_submodule_path: "vendor/bubbletea"
 language: go
@@ -12,9 +12,12 @@ inventory_dir: "plans/inventory/"
 
 ## Source of Truth
 
-- **Upstream**: `github.com/charmbracelet/bubbletea` at `v2.1.0`
-- **Revision**: `f9df43c4f2c021d8740a2628d59cd810a862eb98`
+- **Upstream**: `github.com/charmbracelet/bubbletea` at `v2.1.2`
+- **Revision**: `38ddf5f58cfb4d14bfe607bcac5af502ab9ed6d6`
 - **Path**: `vendor/bubbletea`
+- **Previous baseline**: `v2.1.0` (`f9df43c`) — what the port itself still
+  implements, and what every golden under `bubbletea-examples/spec/golden/` was
+  captured against ([update plan](bubbletea-v2.1.2-update.md))
 
 ## Where we are
 
@@ -138,6 +141,13 @@ Earlier in the same stretch the raw-OSC program-status fallback was deleted, the
 support query was split from the reply (`RequestProgramStatusSupportMsg`), and
 the v2 control-sequence fixture was re-derived from Go.
 
+**Baseline moved:** `vendor/bubbletea` is on `v2.1.2` (`38ddf5f`) and the
+generated ledgers are re-based to it (`go_source_parity.tsv` unchanged at 573;
+`go_test_parity.tsv` 40 → 68, the new release's tests are `missing`), but the port
+and every golden are still v2.1.0 behaviour — [the update plan](bubbletea-v2.1.2-update.md)
+carries the 24 commits to port, their targets, and the regeneration order. The
+suite is green on that combination.
+
 **Current focus:** close the documented `pending` specs; every example except
 `glamour` (blocked on its shard) now has a faithful port with a Go golden.
 **`v2.1.0` is not tagged yet** and must not be until those specs are resolved.
@@ -249,6 +259,7 @@ views`), and `textinputs` is green.
 | Upstream v2.0.9 upgrade | Complete | [Plan](bubbletea-v2.0.9-update.md) |
 | Upstream v2.0.10 upgrade | Complete | [Plan](bubbletea-v2.0.10-update.md) |
 | Upstream v2.1.0 upgrade | Complete | [Plan](bubbletea-v2.1.0-update.md) |
+| Upstream v2.1.2 upgrade | Pinned; not yet ported | [Plan](bubbletea-v2.1.2-update.md) |
 | Program Status Protocol | Complete | OSC 7501 types/encoder from `ansi`, replies typed by `ultraviolet` |
 | Example parity | 63 of 64 files, all faithful | 63 examples have a Crystal file and every one is a faithful port with a Go golden, except `glamour`, which is blocked on its shard. Goldens are generated from the pinned Go sources by `bubbletea-examples/goldens`, with `vendor/bubbles` replaced in — see Next up. Examples whose frames contain random draws replay Go's `math/rand` stream through `src/support/go_rand.cr` |
 | Lint baseline | Complete | `make lint` — 0 findings |

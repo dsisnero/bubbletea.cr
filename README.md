@@ -210,6 +210,8 @@ Watch in real time with `tail -f debug.log` in another terminal.
 | [PR Workflow](docs/pr-workflow.md) | Commits, PRs, branch naming, review process |
 | [Porting Parity](docs/porting-parity.md) | Upstream source tracking and parity verification |
 | [Upgrade Guide v2](docs/upgrade_guide_v2.md) | Migration from v1 to v2 (Crystal-specific) |
+| [Parity Plan](plans/parity.md) | Current baseline, where we are, and what is next |
+| [Upstream Update Plans](plans/) | Per-release porting plans; current: [`v2.1.2`](plans/bubbletea-v2.1.2-update.md) |
 
 ## Libraries used with this port
 
