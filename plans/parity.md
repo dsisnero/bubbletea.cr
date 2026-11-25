@@ -61,6 +61,13 @@ with one harness per example — the submodule builds against this repository's
   scripts two fixed-duration job completions with `Init` nil and the
   completion's command dropped, so neither the spinner tick nor a random
   100-998ms pretend process is in play.
+- **`Key#string` delegates to ultraviolet again** — Go's `tea.Key.String()` is
+  `uv.Key(k).String()` (`vendor/bubbletea/key.go:351`), but the port
+  reimplemented it as "text, else keystroke" and so printed `" "` where Go
+  prints `"space"` (ultraviolet has the `k.Text != " "` case;
+  `vendor/ultraviolet/key.go:391`). `spec/key_spec.cr` pins the Go behaviour,
+  including that a modified key carrying text reads as its text — real
+  terminal input leaves `Text` empty for control keys.
 - **`split_editors` is ported and green** — real textareas with the upstream
   styles (rounded/hidden borders, cursor line, placeholders), the `help`
   widget's short help, `join_horizontal`, and Go's cursor-offset logic (nil for

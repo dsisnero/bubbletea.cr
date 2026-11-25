@@ -210,17 +210,19 @@ module Tea
 
     # Go parity helper for Key.String().
     def string : String
-      if !@text.empty?
-        @text
-      else
-        keystroke
-      end
+      uv_key.string
     end
 
     # Go parity helper for Key.Keystroke().
     def keystroke : String
-      # Delegate to Ultraviolet for keystroke representation
-      Ultraviolet::Key.new(@text, @mod, @code, @shifted_code, @base_code, @is_repeat).keystroke
+      uv_key.keystroke
+    end
+
+    # Go's `tea.Key.String()` is a straight delegation to `uv.Key.String()`
+    # (`vendor/bubbletea/key.go:351`), so this repo must not reimplement it:
+    # ultraviolet treats a lone space as a named key, not as text.
+    private def uv_key : Ultraviolet::Key
+      Ultraviolet::Key.new(@text, @mod, @code, @shifted_code, @base_code, @is_repeat)
     end
 
     # Go parity helper for Key.Rune().
