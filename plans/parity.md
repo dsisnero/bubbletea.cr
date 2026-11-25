@@ -114,8 +114,12 @@ coverage, the two examples with no oracle, and the one example that has no shard
 
 `focus_blur` · `space` · `textarea` — each differs from its Go golden only in
 renderer *strategy* or in how many frames land in the capture window, with the
-reason recorded inline in the spec; `space` and `textarea` are also unstable
-across runs on the Go side, so no byte-exact fixture can pin them — and
+reason recorded inline in the spec. Measured on 2026-11-25: `textarea`'s Go
+capture is not reproducible (three runs, three streams), so no fixture can pin
+it; `space`'s Go capture **is** reproducible (five runs, one stream, identical to
+the committed golden), but this port's capture is timing-dependent (6879 bytes,
+then 5525, then 5525) and its diff strategy still differs, so it stays pending on
+the strategy difference rather than on instability. Also pending:
 `spec/canvas_spec.cr`, which is opt-in behind `-Dteatest` and needs the
 undeclared `teatest` dev shard plus its own fixture.
 
