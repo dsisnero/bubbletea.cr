@@ -22,7 +22,7 @@ inventory_dir: "plans/inventory/"
 `math/rand` stream, and the fixes they forced. Every parity golden is generated
 from the pinned Go sources by `bubbletea-examples/goldens` — a small Go module
 with one harness per example — the submodule builds against this repository's
-`HEAD`, and its suite reports 85 examples, 0 failures, 10 pending.
+`HEAD`, and its suite reports 85 examples, 0 failures, 9 pending.
 
 - **Dependencies are current and the oracle matches them**: `ultraviolet`
   **1.1.7** (root and submodule), `bubbles` **v2.2.2** (tag), `vendor/bubbles`
@@ -61,6 +61,12 @@ with one harness per example — the submodule builds against this repository's
   scripts two fixed-duration job completions with `Init` nil and the
   completion's command dropped, so neither the spinner tick nor a random
   100-998ms pretend process is in play.
+- **`split_editors` is ported and green** — real textareas with the upstream
+  styles (rounded/hidden borders, cursor line, placeholders), the `help`
+  widget's short help, `join_horizontal`, and Go's cursor-offset logic (nil for
+  a virtual cursor, otherwise offset by the widths of the editors to the left).
+  Its capture is deterministic: `Init` is nil and a `tea.WithFilter` drops the
+  virtual cursor's `BlinkMsg`s, which the tab key's focus command schedules.
 - **`send_msg` is deterministic again**: its capture ran the spinner tick next
   to the renderer's frames and quit 1ms after the last result, so the final
   frame coalesced on some runs (roughly three in five). Both the harness and
@@ -83,38 +89,41 @@ Earlier in the same stretch the raw-OSC program-status fallback was deleted, the
 support query was split from the reply (`RequestProgramStatusSupportMsg`), and
 the v2 control-sequence fixture was re-derived from Go.
 
-**Current focus:** port the four remaining approximation examples, smallest
+**Current focus:** port the three remaining approximation examples, smallest
 first, and close the documented `pending` specs; **`v2.1.0` is not tagged yet**
-and must not be until they are done. `tui_daemon_combo` landed with its Go
-golden, so `split_editors` is next.
+and must not be until they are done. `tui_daemon_combo` and `split_editors`
+landed with their Go goldens, so `clickable` is next.
 
 **Next up (in order):**
 
-1. **Port the four remaining approximation examples properly** — `clickable`,
-   `doom_fire`, `list_fancy` and `split_editors` are not missing a capture
-   harness; they are *approximations* of the Go example, so there is nothing
-   faithful to capture. Line counts against the pin:
+1. **Port the three remaining approximation examples properly** — `clickable`,
+   `doom_fire` and `list_fancy` are not missing a capture harness; they are
+   *approximations* of the Go example, so there is nothing faithful to capture.
+   Line counts against the pin:
 
    | example | Crystal | Go | main gaps |
    | --- | --- | --- | --- |
-   | `split_editors` | 78 | 235 | two textareas, focus handling, lipgloss |
    | `clickable` | 277 | 446 | lipgloss rounded borders/colors/padding, `ksuid`, random words (Crystal draws ASCII `+--+`) |
    | `doom_fire` | 116 | 133 | palette/rand + tick pacing |
    | `list_fancy` | 317 | 476 | list delegate/pagination styling |
 
-   Work smallest-first, one example per commit, in this order: `split_editors` →
-   `clickable` → `doom_fire` → `list_fancy`. `textinputs` and `tui_daemon_combo`
-   are done and are the shape to follow: rewrite the example against
+   Work smallest-first, one example per commit, in this order: `clickable` →
+   `doom_fire` → `list_fancy`. `textinputs`, `tui_daemon_combo` and
+   `split_editors` are done and are the shape to follow: rewrite the example
+   against
    `vendor/bubbletea` at the pin, add `goldens/<name>/harness.go`, run
    `python3 goldens/generate.py <name>`, flip the spec to `it`. If a capture
    turns out timing-dependent, use the `textinputs` recipe: wrap the model so
-   `Init` returns nil and pace each phase more than a frame apart.
+   `Init` returns nil and pace each phase more than a frame apart. If a
+   timer-driven message (a blink, a tick) still lands in the frame, filter it
+   out on both sides, as `split_editors` does with `tea.WithFilter` and
+   `capture.Options.Extra`.
    `clickable`, `doom_fire` and `list_fancy` draw on the RNG:
    `src/support/go_rand.cr` replays Go's stream, so their harnesses seed with
    `rand.Seed(1)` and their models use the helper rather than a seeded
    `Random`.
 
-2. **Close the documented `pending` specs** (the exact 10 are listed below):
+2. **Close the documented `pending` specs** (the exact 9 are listed below):
 
    - `paginator` and `textarea` — capture a scheduling-dependent frame count and
      need a normalized comparison instead of byte equality (one shared helper;
@@ -140,15 +149,16 @@ golden, so `split_editors` is next.
    `vendor/bubbletea` `f9df43c` with ultraviolet `6b8d4ba` and `8ecbcf0`; the
    spec records the recipe.
 
-### Exact pending inventory (10)
+### Exact pending inventory (9)
 
 `spec/canvas_spec.cr` (teatest, needs flags + shard) · `clickable` ·
 `doom_fire` · `focus_blur` · `list_fancy` · `paginator` · `set_terminal_color` ·
-`space` · `split_editors` · `textarea`.
+`space` · `textarea`.
 
 Green and worth keeping green: `pager` (was blocked on `bubbles.1`),
 `textinputs`, `dynamic_textarea`, `file_picker`, `capability`,
-`list_fancy H->a` (was blocked on Go's RNG stream), and `tui_daemon_combo`.
+`list_fancy H->a` (was blocked on Go's RNG stream), `tui_daemon_combo` and
+`split_editors`.
 
 ### Resume in one line
 
@@ -156,7 +166,7 @@ Read this block, then from the repository root run `make format`,
 `make lint`, `make test`, `make check-parity`, `make parity-specs`,
 `make build-examples`, and in `bubbletea-examples` (with `lib/bubbletea` pinned
 to this repository's `HEAD`) `crystal spec` — expect 160 library examples and
-85 example specs, 0 failures, 10 pending. Then start at **Next up** item 1.
+85 example specs, 0 failures, 9 pending. Then start at **Next up** item 1.
 
 Work that must not be done here: `lib/` is patched and released separately, so
 write shard bugs up in `shards_issues/<shard>.<n>.md` instead of editing it
@@ -197,7 +207,7 @@ views`), and `textinputs` is green.
 | Upstream v2.0.10 upgrade | Complete | [Plan](bubbletea-v2.0.10-update.md) |
 | Upstream v2.1.0 upgrade | Complete | [Plan](bubbletea-v2.1.0-update.md) |
 | Program Status Protocol | Complete | OSC 7501 types/encoder from `ansi`, replies typed by `ultraviolet` |
-| Example parity | 63 of 64 files, 59 faithful | 63 examples have a Crystal file and `glamour` is blocked on its shard; of those, four (`clickable`, `doom_fire`, `list_fancy`, `split_editors`) are still approximations that need a real port. Goldens are generated from the pinned Go sources by `bubbletea-examples/goldens`, with `vendor/bubbles` replaced in — see Next up. Examples whose frames contain random draws replay Go's `math/rand` stream through `src/support/go_rand.cr` |
+| Example parity | 63 of 64 files, 60 faithful | 63 examples have a Crystal file and `glamour` is blocked on its shard; of those, three (`clickable`, `doom_fire`, `list_fancy`) are still approximations that need a real port. Goldens are generated from the pinned Go sources by `bubbletea-examples/goldens`, with `vendor/bubbles` replaced in — see Next up. Examples whose frames contain random draws replay Go's `math/rand` stream through `src/support/go_rand.cr` |
 | Lint baseline | Complete | `make lint` — 0 findings |
 | Test-ledger audit | Complete | 37 ported, 3 skipped, 0 missing |
 
@@ -222,7 +232,7 @@ views`), and `textinputs` is green.
   against this `src/`; the 25 that need the `bubbles` shard are skipped by
   design)
 - `bubbletea-examples` `crystal spec` (with `lib/bubbletea` pinned to this
-  repository's `HEAD`) — pass, 85 examples, 10 pending, 0 failures
+  repository's `HEAD`) — pass, 85 examples, 9 pending, 0 failures
 - Ledgers: port 372 `ported` / 1 `partial` / 240 `skipped` (example programs
   live in the submodule); source 336 `mapped` / 237 `skipped`; tests
   36 `ported` / 1 `partial` / 3 `skipped`
