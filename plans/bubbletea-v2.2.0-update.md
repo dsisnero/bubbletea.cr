@@ -54,7 +54,17 @@ the v2.1.2 tree.
   `release_terminal`. The per-run error is cleared when a run starts again.
   `TestTeaRunReturnsWriteError`, `TestTeaRunWriteErrorDoesNotCarryOver` and
   `TestTeaRunReturnsPrintWriteError` → `spec/tea_spec.cr`.
-- [ ] `b681f23` (#1741) — flush the queued view before `insertAbove`
+- [x] `b681f23` (#1741) — `insertAbove` flushes the queued view first (unless the
+  view enters the alt screen), so printed lines go above what is on screen
+  instead of racing the ticker's frame. `flush` is split into a locking wrapper
+  and `flush_locked`, and the renderer exposes `scr` for the specs (the same
+  seam Go's in-package tests use with `r.scr.SetPosition`).
+  `TestCursedRenderer_insertAboveFlushesQueuedView`,
+  `TestCursedRenderer_insertAboveAfterLeavingAltScreen` and
+  `TestCursedRenderer_insertAboveBeforeEnteringAltScreen` →
+  `spec/cursed_renderer_spec.cr`; the existing before-first-flush and
+  line-boundary specs were updated the way upstream updated them.
+  Four example goldens moved with it (see **Goldens** below).
 - [ ] `585149e` (#1894) — drain terminal query replies before release
 - [ ] `b78ae0e` (#1905) — `ansi` bump (local pin is `e1d4aff`, which carries
   OSC 7577; nothing to change in `src/`)
@@ -167,6 +177,20 @@ Already in `plans/inventory/go_test_parity.tsv` as `missing`; flip each row to
    `crystal spec` in `bubbletea-examples` with `lib/bubbletea` on this `HEAD`.
 9. **Release** (`shard.yml` version, `Bubbletea::VERSION`, changelog, tag) only
    once steps 1–8 are done, as with `v2.1.2`.
+
+### Goldens after `b681f23`
+
+`bubbletea-examples` re-generated four captures from the new pin
+(`colorprofile`, `package_manager`, `query_term`, `window_size`) and its
+`goldens/go.mod` now requires `bubbletea/v2` v2.2.0 and `x/ansi` v0.12.0; the
+rest of the set is byte-identical against the v2.2.0 tree.
+
+`chat`, `dynamic_textarea`, `progress_animated`, `set_terminal_color` and
+`textinputs` now capture *either* order depending on whether the ticker drew
+before the print arrived, so their v2.1.2 captures were kept as the stable ones.
+That is upstream nondeterminism, not a port difference: it is the capture
+determinism work in step 4 below (drop the racing timer messages, or compare
+the frame set) before those can be regenerated.
 
 ## What moves with the pin
 

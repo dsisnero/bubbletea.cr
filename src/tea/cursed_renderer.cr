@@ -18,8 +18,11 @@ module Tea
     # Buffer for accumulating output before flush
     @buf : IO::Memory
 
-    # Terminal renderer from ultraviolet
-    @scr : Ultraviolet::TerminalRenderer
+    # Terminal renderer from ultraviolet. Exposed for the same reason as
+    # Program#renderer: Go's in-package tests position the cursor with
+    # `r.scr.SetPosition`, and this port's specs need the same seam. Production
+    # code never touches it.
+    getter scr : Ultraviolet::TerminalRenderer
 
     # Cell buffer for tracking screen state
     @cellbuf : Ultraviolet::ScreenBuffer
@@ -357,254 +360,259 @@ module Tea
     # Implements renderer interface
     def flush(closing : Bool) : Tuple(Bool, Exception?)
       @mutex.synchronize do
-        # A resize invalidated the frame; wait for render to supply the new one
-        # so a tick in the race window cannot draw the stale view.
-        next({false, nil}) if !closing && @view_stale
+        flush_locked(closing)
+      end
+    end
 
-        view = @view
-        last_view = @last_view
-        frame_width = @width
-        frame_height = view.content.empty? ? 0 : @height
-        content = Ultraviolet::StyledString.new(view.content)
+    # flush_locked is #flush for callers that already hold @mutex.
+    private def flush_locked(closing : Bool) : Tuple(Bool, Exception?)
+      # A resize invalidated the frame; wait for render to supply the new one
+      # so a tick in the race window cannot draw the stale view.
+      return {false, nil} if !closing && @view_stale
 
-        unless view.alt_screen?
-          content_height = content.height
-          frame_height = content_height if content_height != frame_height
+      view = @view
+      last_view = @last_view
+      frame_width = @width
+      frame_height = view.content.empty? ? 0 : @height
+      content = Ultraviolet::StyledString.new(view.content)
+
+      unless view.alt_screen?
+        content_height = content.height
+        frame_height = content_height if content_height != frame_height
+      end
+
+      frame_area = Ultraviolet.rect(0, 0, frame_width, frame_height)
+
+      # An empty screen buffer has zero width as well as zero height.
+      if frame_area.dy == 0
+        frame_area = Ultraviolet.rect(frame_area.min.x, frame_area.min.y, 0, 0)
+      end
+
+      if @starting && @hard_tabs
+        @scr.write_string(Ansi::SetTabEvery8Columns)
+      end
+
+      # Oversized inline frames retain only the rows that fit on the screen.
+      held = frame_area
+      if held.max.y > @height
+        held = Ultraviolet.rect(held.min.x, held.min.y, held.dx, @height - held.min.y)
+      end
+
+      if !@starting && !closing && !@pending_erase && last_view && view_equals(last_view, view) && held == @cellbuf.bounds
+        # No changes, nothing to do.
+        return {false, nil}
+      end
+
+      @starting = false
+      @pending_erase = false
+
+      if frame_area != @cellbuf.bounds
+        @scr.erase
+        @cellbuf.touched = Array(Ultraviolet::LineData?).new(frame_height, nil)
+        @cellbuf.resize(frame_width, frame_height)
+      end
+
+      @cellbuf.clear
+      content.draw(@cellbuf, @cellbuf.bounds)
+
+      if frame_height > @height
+        (frame_height - @height).times { @cellbuf.lines.shift? }
+      end
+
+      should_update_alt_screen = if last_view
+                                   last_view.alt_screen? != view.alt_screen?
+                                 else
+                                   view.alt_screen?
+                                 end
+      if should_update_alt_screen
+        # Update internal renderer mode, but defer escape sequence emission
+        # so it can be wrapped with cursor visibility/sync updates.
+        enable_alt_screen(view.alt_screen?, false)
+      end
+
+      if last_view.nil? || view.disable_bracketed_paste? != last_view.disable_bracketed_paste?
+        if !view.disable_bracketed_paste?
+          @scr.write_string(Ansi::SetModeBracketedPaste)
+        elsif last_view
+          @scr.write_string(Ansi::ResetModeBracketedPaste)
         end
+      end
 
-        frame_area = Ultraviolet.rect(0, 0, frame_width, frame_height)
-
-        # An empty screen buffer has zero width as well as zero height.
-        if frame_area.dy == 0
-          frame_area = Ultraviolet.rect(frame_area.min.x, frame_area.min.y, 0, 0)
+      if last_view.nil? || last_view.report_focus? != view.report_focus?
+        if view.report_focus?
+          @scr.write_string(Ansi::SetModeFocusEvent)
+        elsif last_view
+          @scr.write_string(Ansi::ResetModeFocusEvent)
         end
+      end
 
-        if @starting && @hard_tabs
-          @scr.write_string(Ansi::SetTabEvery8Columns)
-        end
-
-        # Oversized inline frames retain only the rows that fit on the screen.
-        held = frame_area
-        if held.max.y > @height
-          held = Ultraviolet.rect(held.min.x, held.min.y, held.dx, @height - held.min.y)
-        end
-
-        if !@starting && !closing && !@pending_erase && last_view && view_equals(last_view, view) && held == @cellbuf.bounds
-          # No changes, nothing to do.
-          next({false, nil})
-        end
-
-        @starting = false
-        @pending_erase = false
-
-        if frame_area != @cellbuf.bounds
-          @scr.erase
-          @cellbuf.touched = Array(Ultraviolet::LineData?).new(frame_height, nil)
-          @cellbuf.resize(frame_width, frame_height)
-        end
-
-        @cellbuf.clear
-        content.draw(@cellbuf, @cellbuf.bounds)
-
-        if frame_height > @height
-          (frame_height - @height).times { @cellbuf.lines.shift? }
-        end
-
-        should_update_alt_screen = if last_view
-                                     last_view.alt_screen? != view.alt_screen?
-                                   else
-                                     view.alt_screen?
-                                   end
-        if should_update_alt_screen
-          # Update internal renderer mode, but defer escape sequence emission
-          # so it can be wrapped with cursor visibility/sync updates.
-          enable_alt_screen(view.alt_screen?, false)
-        end
-
-        if last_view.nil? || view.disable_bracketed_paste? != last_view.disable_bracketed_paste?
-          if !view.disable_bracketed_paste?
-            @scr.write_string(Ansi::SetModeBracketedPaste)
-          elsif last_view
-            @scr.write_string(Ansi::ResetModeBracketedPaste)
+      if last_view.nil? || view.mouse_mode != last_view.mouse_mode
+        case view.mouse_mode
+        when MouseMode::None
+          if last_view && last_view.mouse_mode != MouseMode::None
+            @scr.write_string(Ansi::ResetModeMouseButtonEvent +
+                              Ansi::ResetModeMouseAnyEvent +
+                              Ansi::ResetModeMouseExtSgr)
           end
-        end
-
-        if last_view.nil? || last_view.report_focus? != view.report_focus?
-          if view.report_focus?
-            @scr.write_string(Ansi::SetModeFocusEvent)
-          elsif last_view
-            @scr.write_string(Ansi::ResetModeFocusEvent)
+        when MouseMode::CellMotion
+          if last_view && last_view.mouse_mode == MouseMode::AllMotion
+            @scr.write_string(Ansi::ResetModeMouseAnyEvent)
           end
-        end
-
-        if last_view.nil? || view.mouse_mode != last_view.mouse_mode
-          case view.mouse_mode
-          when MouseMode::None
-            if last_view && last_view.mouse_mode != MouseMode::None
-              @scr.write_string(Ansi::ResetModeMouseButtonEvent +
-                                Ansi::ResetModeMouseAnyEvent +
-                                Ansi::ResetModeMouseExtSgr)
-            end
-          when MouseMode::CellMotion
-            if last_view && last_view.mouse_mode == MouseMode::AllMotion
-              @scr.write_string(Ansi::ResetModeMouseAnyEvent)
-            end
-            @scr.write_string(Ansi::SetModeMouseButtonEvent + Ansi::SetModeMouseExtSgr)
-          when MouseMode::AllMotion
-            if last_view && last_view.mouse_mode == MouseMode::CellMotion
-              @scr.write_string(Ansi::ResetModeMouseButtonEvent)
-            end
-            @scr.write_string(Ansi::SetModeMouseAnyEvent + Ansi::SetModeMouseExtSgr)
+          @scr.write_string(Ansi::SetModeMouseButtonEvent + Ansi::SetModeMouseExtSgr)
+        when MouseMode::AllMotion
+          if last_view && last_view.mouse_mode == MouseMode::CellMotion
+            @scr.write_string(Ansi::ResetModeMouseButtonEvent)
           end
+          @scr.write_string(Ansi::SetModeMouseAnyEvent + Ansi::SetModeMouseExtSgr)
         end
+      end
 
-        if last_view.nil? || view.window_title != last_view.window_title
-          if last_view || !view.window_title.empty?
-            @scr.write_string(Ansi.set_window_title(view.window_title))
-          end
+      if last_view.nil? || view.window_title != last_view.window_title
+        if last_view || !view.window_title.empty?
+          @scr.write_string(Ansi.set_window_title(view.window_title))
         end
+      end
 
-        keyboard_changed = if last_view
-                             view.keyboard_enhancements != last_view.keyboard_enhancements ||
-                               view.alt_screen? != last_view.alt_screen?
-                           else
-                             true
-                           end
+      keyboard_changed = if last_view
+                           view.keyboard_enhancements != last_view.keyboard_enhancements ||
+                             view.alt_screen? != last_view.alt_screen?
+                         else
+                           true
+                         end
 
-        # Skipped entirely when input is disabled: the enhancements only
-        # affect keyboard input, and querying the terminal would leave its
-        # response unconsumed, leaking into the shell after the program exits.
-        if !@no_input && keyboard_changed
-          @scr.write_string(Ansi::SetModifyOtherKeys2)
+      # Skipped entirely when input is disabled: the enhancements only
+      # affect keyboard input, and querying the terminal would leave its
+      # response unconsumed, leaking into the shell after the program exits.
+      if !@no_input && keyboard_changed
+        @scr.write_string(Ansi::SetModifyOtherKeys2)
 
-          kitty_flags = keyboard_enhancements_flags(view.keyboard_enhancements)
-          if last_view.nil? || view.alt_screen? != last_view.alt_screen?
-            # First render or screen switch: the previous screen's entry (if
-            # any) is popped below, so push a fresh one for this screen.
-            @scr.write_string(Ansi.push_kitty_keyboard(kitty_flags))
-          else
-            # Only the flags changed while the same screen stays active.
-            # Update the topmost stack entry in place instead of popping and
-            # re-pushing, so a keyboard change doesn't churn the stack.
-            @scr.write_string(Ansi.kitty_keyboard(kitty_flags, 1))
-          end
-          @scr.write_string(Ansi::RequestKittyKeyboard) unless closing
+        kitty_flags = keyboard_enhancements_flags(view.keyboard_enhancements)
+        if last_view.nil? || view.alt_screen? != last_view.alt_screen?
+          # First render or screen switch: the previous screen's entry (if
+          # any) is popped below, so push a fresh one for this screen.
+          @scr.write_string(Ansi.push_kitty_keyboard(kitty_flags))
+        else
+          # Only the flags changed while the same screen stays active.
+          # Update the topmost stack entry in place instead of popping and
+          # re-pushing, so a keyboard change doesn't churn the stack.
+          @scr.write_string(Ansi.kitty_keyboard(kitty_flags, 1))
         end
+        @scr.write_string(Ansi::RequestKittyKeyboard) unless closing
+      end
 
-        cc = view.cursor.try(&.color)
-        lcc = last_view.try(&.cursor).try(&.color)
-        lfg = last_view.try(&.foreground_color)
-        lbg = last_view.try(&.background_color)
+      cc = view.cursor.try(&.color)
+      lcc = last_view.try(&.cursor).try(&.color)
+      lfg = last_view.try(&.foreground_color)
+      lbg = last_view.try(&.background_color)
 
-        [
-          {cc, lcc, Ansi::ResetCursorColor, ->(hex : String) { Ansi.set_cursor_color(hex) }},
-          {view.foreground_color, lfg, Ansi::ResetForegroundColor, ->(hex : String) { Ansi.set_foreground_color(hex) }},
-          {view.background_color, lbg, Ansi::ResetBackgroundColor, ->(hex : String) { Ansi.set_background_color(hex) }},
-        ].each do |entry|
-          new_color, old_color, reset_seq, setter = entry
-          next if color_equal(new_color, old_color)
+      [
+        {cc, lcc, Ansi::ResetCursorColor, ->(hex : String) { Ansi.set_cursor_color(hex) }},
+        {view.foreground_color, lfg, Ansi::ResetForegroundColor, ->(hex : String) { Ansi.set_foreground_color(hex) }},
+        {view.background_color, lbg, Ansi::ResetBackgroundColor, ->(hex : String) { Ansi.set_background_color(hex) }},
+      ].each do |entry|
+        new_color, old_color, reset_seq, setter = entry
+        next if color_equal(new_color, old_color)
 
-          if new_color.nil?
-            @scr.write_string(reset_seq)
-          elsif color = new_color
-            @scr.write_string(setter.call(color.hex))
-          else
-            # no-op
-          end
+        if new_color.nil?
+          @scr.write_string(reset_seq)
+        elsif color = new_color
+          @scr.write_string(setter.call(color.hex))
+        else
+          # no-op
         end
+      end
 
-        cc_style = 0
-        lc_style = 0
-        if ccur = view.cursor
-          cc_style = Tea.encode_cursor_style(ccur.style, ccur.style.to_s.includes?("Blinking"))
-        end
-        if lcur = last_view.try(&.cursor)
-          lc_style = Tea.encode_cursor_style(lcur.style, lcur.style.to_s.includes?("Blinking"))
-        end
-        @scr.write_string(Ansi.set_cursor_style(cc_style)) if cc_style != lc_style
+      cc_style = 0
+      lc_style = 0
+      if ccur = view.cursor
+        cc_style = Tea.encode_cursor_style(ccur.style, ccur.style.to_s.includes?("Blinking"))
+      end
+      if lcur = last_view.try(&.cursor)
+        lc_style = Tea.encode_cursor_style(lcur.style, lcur.style.to_s.includes?("Blinking"))
+      end
+      @scr.write_string(Ansi.set_cursor_style(cc_style)) if cc_style != lc_style
 
-        progress_changed = if last_view.nil?
-                             if progress = view.progress_bar
-                               progress.state != ProgressBarState::None
-                             else
-                               false
-                             end
-                           elsif last_view.progress_bar.nil? != view.progress_bar.nil?
-                             true
-                           elsif (last_progress = last_view.progress_bar) && (progress = view.progress_bar)
-                             last_progress != progress
+      progress_changed = if last_view.nil?
+                           if progress = view.progress_bar
+                             progress.state != ProgressBarState::None
                            else
                              false
                            end
-        if progress_changed
-          set_progress_bar(view.progress_bar)
-        end
-
-        # Report the program status if it changed.
-        last_status = last_view.try(&.program_status)
-        unless program_status_equals(last_status, view.program_status)
-          set_program_status(last_status, view.program_status)
-        end
-
-        @scr.render(@cellbuf)
-
-        if cur = view.cursor
-          @scr.move_to(cur.x, cur.y)
-        elsif !view.alt_screen?
-          x, y = @scr.position
-          @scr.move_to(0, y) if x >= @width - 1
-        end
-
-        @scr.flush
-
-        has_updates = @buf.size > 0
-        did_show_cursor = !last_view.nil? && !last_view.cursor.nil?
-        show_cursor = !view.cursor.nil?
-        hide_cursor = !show_cursor
-        should_update_cursor_vis = last_view.nil? || did_show_cursor != show_cursor || should_update_alt_screen
-
-        output_buf = IO::Memory.new
-        if should_update_alt_screen
-          # We always reset keyboard enhancements when switching screens
-          # because the terminal is expected to have two different keyboard
-          # registries for main and alt screens.
-          reset_keyboard_enhancements(output_buf)
-          if view.alt_screen?
-            output_buf << Ansi::SetModeAltScreenSaveCursor
-          else
-            output_buf << Ansi::ResetModeAltScreenSaveCursor
-          end
-        end
-
-        if @syncd_updates
-          output_buf << Ansi::SetModeSynchronizedOutput if has_updates
-          output_buf << Ansi::ResetModeTextCursorEnable if should_update_cursor_vis && hide_cursor
-        elsif (should_update_cursor_vis && hide_cursor) || (has_updates && show_cursor && did_show_cursor)
-          output_buf << Ansi::ResetModeTextCursorEnable
-        end
-
-        output_buf.write(@buf.to_slice) if has_updates
-
-        if @syncd_updates
-          output_buf << Ansi::SetModeTextCursorEnable if should_update_cursor_vis && show_cursor
-          output_buf << Ansi::ResetModeSynchronizedOutput if has_updates
-        elsif (should_update_cursor_vis && show_cursor) || (has_updates && show_cursor && did_show_cursor)
-          output_buf << Ansi::SetModeTextCursorEnable
-        end
-
-        @buf.clear
-
-        if output_buf.size > 0
-          if logger = @logger
-            logger.printf("output: %s", String.new(output_buf.to_slice))
-          end
-          @w.write(output_buf.to_slice)
-          @w.flush
-        end
-
-        @last_view = view
-        {true, nil}
+                         elsif last_view.progress_bar.nil? != view.progress_bar.nil?
+                           true
+                         elsif (last_progress = last_view.progress_bar) && (progress = view.progress_bar)
+                           last_progress != progress
+                         else
+                           false
+                         end
+      if progress_changed
+        set_progress_bar(view.progress_bar)
       end
+
+      # Report the program status if it changed.
+      last_status = last_view.try(&.program_status)
+      unless program_status_equals(last_status, view.program_status)
+        set_program_status(last_status, view.program_status)
+      end
+
+      @scr.render(@cellbuf)
+
+      if cur = view.cursor
+        @scr.move_to(cur.x, cur.y)
+      elsif !view.alt_screen?
+        x, y = @scr.position
+        @scr.move_to(0, y) if x >= @width - 1
+      end
+
+      @scr.flush
+
+      has_updates = @buf.size > 0
+      did_show_cursor = !last_view.nil? && !last_view.cursor.nil?
+      show_cursor = !view.cursor.nil?
+      hide_cursor = !show_cursor
+      should_update_cursor_vis = last_view.nil? || did_show_cursor != show_cursor || should_update_alt_screen
+
+      output_buf = IO::Memory.new
+      if should_update_alt_screen
+        # We always reset keyboard enhancements when switching screens
+        # because the terminal is expected to have two different keyboard
+        # registries for main and alt screens.
+        reset_keyboard_enhancements(output_buf)
+        if view.alt_screen?
+          output_buf << Ansi::SetModeAltScreenSaveCursor
+        else
+          output_buf << Ansi::ResetModeAltScreenSaveCursor
+        end
+      end
+
+      if @syncd_updates
+        output_buf << Ansi::SetModeSynchronizedOutput if has_updates
+        output_buf << Ansi::ResetModeTextCursorEnable if should_update_cursor_vis && hide_cursor
+      elsif (should_update_cursor_vis && hide_cursor) || (has_updates && show_cursor && did_show_cursor)
+        output_buf << Ansi::ResetModeTextCursorEnable
+      end
+
+      output_buf.write(@buf.to_slice) if has_updates
+
+      if @syncd_updates
+        output_buf << Ansi::SetModeTextCursorEnable if should_update_cursor_vis && show_cursor
+        output_buf << Ansi::ResetModeSynchronizedOutput if has_updates
+      elsif (should_update_cursor_vis && show_cursor) || (has_updates && show_cursor && did_show_cursor)
+        output_buf << Ansi::SetModeTextCursorEnable
+      end
+
+      @buf.clear
+
+      if output_buf.size > 0
+        if logger = @logger
+          logger.printf("output: %s", String.new(output_buf.to_slice))
+        end
+        @w.write(output_buf.to_slice)
+        @w.flush
+      end
+
+      @last_view = view
+      {true, nil}
     rescue ex
       # A failure mid-frame may have written part of the frame; report it as
       # work done so the caller doesn't park the ticker on an error.
@@ -656,6 +664,21 @@ module Tea
     def insert_above(content : String) : Exception?
       @mutex.synchronize do
         return if content.empty?
+
+        # render only queues the latest view; the frame ticker draws it later,
+        # so a print can arrive before the view the program just returned is on
+        # the terminal. Draw that view first, so the lines go above what is
+        # actually on screen: scrolling with the old frame's geometry can move
+        # rows of the old frame into the scrollback, and a view that leaves the
+        # alt screen hasn't left it yet, so the lines would be printed on the
+        # alt screen and lost. A view that enters the alt screen is left for
+        # later: until then, the lines are still printed on the normal screen,
+        # where they persist.
+        unless @view.alt_screen?
+          if err = flush_locked(false)[1]
+            return Exception.new("bubbletea: error flushing before insert above: #{err.message}")
+          end
+        end
 
         w = @cellbuf.width
         h = @cellbuf.height

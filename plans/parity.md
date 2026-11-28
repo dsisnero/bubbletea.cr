@@ -24,7 +24,8 @@ inventory_dir: "plans/inventory/"
 `v2.2.0`.** The submodule and all three ledgers track the new pin; the Crystal
 port has landed `7ab4335` (colors compared by value, renderer-tick panic
 recovery), `7dd9c4c` (signal traps through shutdown), `bc55190` (input cleanup owner) and
-`9c65983` (write errors from `Run`), the rest of `v2.2.0` is still `missing`, and the example goldens and the released shard are `v2.1.2`:
+`9c65983` (write errors from `Run`) and `b681f23` (`insertAbove` flush), the
+rest of `v2.2.0` is still `missing`, and the example goldens and the released shard are `v2.1.2`:
 [update plan](bubbletea-v2.2.0-update.md) ·
 [declaration delta](inventory/v2.2.0_delta_symbols.tsv).
 
@@ -47,13 +48,14 @@ backlog (`missing`/`skipped`), not drift.
   from the same widget and runtime sources the port tracks.
 - Ledgers (all three re-based to `v2.2.0` on 2026-11-28): port **372 `ported` /
   1 `partial` / 243 `skipped` / 1 `missing`**; source **336 `mapped` /
-  240 `skipped` / 1 `missing`** (577 items); tests **69 `ported` / 3 `partial` /
-  8 `skipped` / 12 `missing`**. The `missing` rows are exactly the v2.2.0
+  240 `skipped` / 1 `missing`** (577 items); tests **72 `ported` / 3 `partial` /
+  8 `skipped` / 9 `missing`**. The `missing` rows are exactly the v2.2.0
   backlog still open: `ProgramResume` (3 example rows are `skipped` as usual) and
-  the 12 upstream tests not yet ported.
+  the 9 upstream tests not yet ported.
 
 **Current focus:** port `v2.2.0` in release order — `7ab4335`, `7dd9c4c`,
-`bc55190` and `9c65983` have landed, next is `b681f23` (`insertAbove` flush).
+`bc55190`, `9c65983` and `b681f23` have landed, next is `585149e` (drain query
+replies before releasing the terminal).
 
 **Next up (in order):**
 
@@ -64,8 +66,8 @@ backlog (`missing`/`skipped`), not drift.
 2. **Behaviour commits, in release order** — `7ab4335` (done: colours compared by
    value and renderer-tick panic recovery), `7dd9c4c` (done: signal traps stay
    installed through shutdown), `bc55190` (done: `shutdown_input` owns the
-   cancel reader), `9c65983` (done: write errors surface from `Run`), then
-   `b681f23` (`insertAbove` flushes the queued view),
+   cancel reader), `9c65983` (done: write errors surface from `Run`),
+   `b681f23` (done: `insertAbove` flushes the queued view), then
    `585149e` (drain query replies before releasing the terminal); then
    `bb45cb6` (resume protocol).
 3. **`examples/program-resume`** — Crystal example + parity spec + golden; it is
@@ -236,12 +238,12 @@ views`), and `textinputs` is green.
 | Upstream v2.0.10 upgrade | Complete | [Plan](bubbletea-v2.0.10-update.md) |
 | Upstream v2.1.0 upgrade | Complete | [Plan](bubbletea-v2.1.0-update.md) |
 | Upstream v2.1.2 upgrade | Complete, released `v2.1.2` | [Plan](bubbletea-v2.1.2-update.md) |
-| Upstream v2.2.0 upgrade | In progress (4 of 8 commits) | [Plan](bubbletea-v2.2.0-update.md) — pin and ledgers re-based; `ansi` already carries OSC 7577 |
+| Upstream v2.2.0 upgrade | In progress (5 of 8 commits) | [Plan](bubbletea-v2.2.0-update.md) — pin and ledgers re-based; `ansi` already carries OSC 7577 |
 | Program Status Protocol | Complete | OSC 7501 types/encoder from `ansi`, replies typed by `ultraviolet` |
 | Program Resume Protocol | Missing (v2.2.0 backlog) | OSC 7577; the `ansi` side is available (`Ansi::ProgramResume`), the `tea` side is `bb45cb6` |
 | Example parity | 65 of 65 files, all with a Go golden | Every example file has a Crystal port, a parity spec and a Go golden, except `glamour`, which is blocked on its shard. Goldens are generated from the pinned Go sources by `bubbletea-examples/goldens`, with `vendor/bubbles` replaced in; the two port-only examples (`tree`, `viewport`) use checked-in Go models so their oracle is upstream widget behaviour. Examples whose frames contain random draws replay Go's `math/rand` stream through `src/support/go_rand.cr`. `examples/program-resume` exists upstream as of v2.2.0 and has no port yet |
 | Lint baseline | Complete | `make lint` — 0 findings |
-| Test-ledger audit | v2.2.0 backlog open | 69 `ported` / 3 `partial` / 8 `skipped` / 12 `missing` (the 12 are v2.2.0 tests) |
+| Test-ledger audit | v2.2.0 backlog open | 72 `ported` / 3 `partial` / 8 `skipped` / 9 `missing` (the 9 are v2.2.0 tests) |
 
 ### Last known state (2026-11-28)
 
@@ -292,7 +294,7 @@ views`), and `textinputs` is green.
 - Ledgers (re-based to `v2.2.0`): port 372 `ported` / 1 `partial` / 243
   `skipped` / 1 `missing` (example programs live in the submodule; the `missing`
   row is `ProgramResume`); source 336 `mapped` / 240 `skipped` / 1 `missing`;
-  tests 69 `ported` / 3 `partial` / 8 `skipped` / 12 `missing`
+  tests 72 `ported` / 3 `partial` / 8 `skipped` / 9 `missing`
 - Pins: `vendor/bubbletea` `v2.2.0` (`f510168`, previous `v2.1.2` `38ddf5f`),
   `vendor/bubbles` `v2.2.2`, `ultraviolet` `1.1.11`, `ansi` `e1d4aff` (local
   lockfile; it carries OSC 7577). The port implements v2.1.2 plus the v2.2.0

@@ -359,16 +359,22 @@ describe Tea::CursedRenderer do
 
   describe "insert above" do
     it "uses the view height before the first flush" do
-      # Port of Go test TestCursedRenderer_insertAboveBeforeFirstFlush.
+      # Port of Go test TestCursedRenderer_insertAboveBeforeFirstFlush. Since
+      # v2.2.0 the queued view is drawn first, so the insert makes room for one
+      # line rather than for the terminal's height; an alt-screen view is still
+      # inserted before its first flush (see the before-entering-alt-screen
+      # spec), which is where the height fallback still matters.
       output = IO::Memory.new
       renderer = Tea::CursedRenderer.new(output, test_env, 80, 24)
       renderer.render(Tea::View.new("footer"))
 
       renderer.insert_above("startup")
 
-      want = "\r\n" + Ansi.cursor_up(1) +
-             Ansi.insert_line(1) + Ansi::EraseLineRight + "startup" + "\r\n"
-      output.to_s.should eq(want)
+      frame = "\r" + Ansi::EraseScreenBelow + "footer"
+      insert = "\r\n" + Ansi.cursor_up(1) +
+               Ansi.insert_line(1) + Ansi::EraseLineRight + "startup" + "\r\n"
+      output.to_s.ends_with?(frame + insert).should be_true,
+        "expected the frame then the insert, got #{output.to_s.inspect}"
     end
 
     it "reserves the right number of rows at line boundaries" do
@@ -389,6 +395,11 @@ describe Tea::CursedRenderer do
         output = IO::Memory.new
         renderer = Tea::CursedRenderer.new(output, test_env, width, 2)
         renderer.render(Tea::View.new("view\nview"))
+        # Draw the view first, then measure only the insert from the top of the
+        # screen (Go's test flushes and resets `r.scr.SetPosition(0, 0)` here).
+        renderer.flush(false)
+        output.clear
+        renderer.scr.set_position(0, 0)
         renderer.insert_above(line)
 
         got = output.to_s
@@ -403,6 +414,78 @@ describe Tea::CursedRenderer do
           end
         end
       end
+    end
+
+    # Port of Go test TestCursedRenderer_insertAboveFlushesQueuedView
+    # (upstream b681f23): render only queues the view, so a print must draw it
+    # first or the scrollback is computed from the stale frame's geometry.
+    it "flushes the queued view before inserting" do
+      output = IO::Memory.new
+      renderer = Tea::CursedRenderer.new(
+        output,
+        Ultraviolet::Environ.new(["TERM=xterm-256color", "TERM_PROGRAM=Apple_Terminal"]),
+        80,
+        24,
+      )
+
+      render_and_flush(renderer, Tea::View.new("stale frame\nstale row"))
+      output.clear
+      renderer.render(Tea::View.new("current frame"))
+      renderer.insert_above("committed block").should be_nil
+
+      written = output.to_s
+      current_at = written.index("current frame")
+      committed_at = written.index("committed block")
+      current_at.should_not be_nil
+      committed_at.should_not be_nil
+      # The queued view is on the terminal before the inserted lines.
+      (current_at.not_nil! < committed_at.not_nil!).should be_true,
+        "inserted scrollback before flushing the current frame: #{written.inspect}"
+    end
+
+    # Port of Go test TestCursedRenderer_insertAboveAfterLeavingAltScreen
+    # (issue #1881): the line must be printed on the normal screen, after
+    # leaving the alt screen, or it is lost with it.
+    it "leaves the alt screen before printing a line" do
+      output = IO::Memory.new
+      renderer = Tea::CursedRenderer.new(output, test_env, 80, 24)
+      render_and_flush(renderer, alt_view("alt screen view"))
+
+      renderer.render(Tea::View.new("inline view"))
+      renderer.insert_above("printed line").should be_nil
+      renderer.flush(false)
+
+      got = output.to_s
+      assert_in_order(
+        got,
+        Ansi::SetModeAltScreenSaveCursor,
+        Ansi::ResetModeAltScreenSaveCursor,
+        "inline view",
+        "printed line",
+      )
+      got.scan("printed line").size.should eq(1),
+        "expected the line to be printed once, got #{got.inspect}"
+    end
+
+    # Port of Go test TestCursedRenderer_insertAboveBeforeEnteringAltScreen: the
+    # line is printed on the normal screen, before entering the alt screen, so
+    # it is still there after leaving it.
+    it "prints before entering the alt screen" do
+      output = IO::Memory.new
+      renderer = Tea::CursedRenderer.new(output, test_env, 80, 24)
+      render_and_flush(renderer, Tea::View.new("inline view"))
+
+      renderer.render(alt_view("alt screen view"))
+      renderer.insert_above("printed line").should be_nil
+      renderer.flush(false)
+
+      assert_in_order(
+        output.to_s,
+        "inline view",
+        "printed line",
+        Ansi::SetModeAltScreenSaveCursor,
+        "alt screen view",
+      )
     end
 
     it "measures lines with the active width method" do
