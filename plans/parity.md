@@ -210,7 +210,11 @@ to `<shard>.<n>.fixed.md` so the directory shows at a glance what is still open.
   highlights were dropped or misplaced (the port advanced a `String` by
   characters where Go advances bytes). It is now `remaining.byte_slice(...)`, and
   `spec/pager_parity_spec.cr` is back to `it` and green (1795-byte golden).
-- **`shards_issues/ultraviolet.2.md` — OPEN.** ultraviolet's `EventSingle`
+- **`shards_issues/ultraviolet.2.md` — fixed on `main`, waiting for a tag.**
+  ultraviolet `main` at `4ef23e0` delivers DA1/DA2 replies as single events
+  (`event.is_a?(MultiEvent)`), but the newest tag is `v1.1.11`, which predates
+  it, and a `commit:`/`branch:` pin cannot satisfy `lipgloss`'s `ultraviolet
+  (*)` (see [ultraviolet.1](ultraviolet.1.md)). ultraviolet's `EventSingle`
   includes `Array(Int32)` for Device Attributes replies, but `EventScanner`
   treats every `Array` as a batch and casts it to `Array(EventSingle)`, so a
   DA1/DA2 answer raises `TypeCastError` and the stream dies. `bubbletea.cr`
