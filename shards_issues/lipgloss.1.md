@@ -6,8 +6,20 @@
 | **Tested at** | `2.0.4` (as pinned in `bubbletea-examples/shard.lock`) |
 | **Go reference** | `charm.land/lipgloss/v2 v2.1.1` (what `bubbletea-examples/goldens` resolves) |
 | **Severity** | Medium — silently changes bytes wherever a colour profile is active; no visible effect under `NoTTY` captures |
-| **Status** | Open |
+| **Status** | Fixed in lipgloss `2.1.1`; still reproduced by this repo's pin (`2.0.1`) |
 | **Blocker for** | nothing currently green, but any future golden captured with a colour profile, and any terminal that supports 256 colours but not TrueColor |
+
+## Fix available (2026-11-28)
+
+lipgloss `2.1.1` keeps the declared colour space, so `Color("240")` renders
+`\e[38;5;240m` and `Color("2")` renders the classic `\e[42m`, byte-for-byte as
+Go. Verified from `../bubbles`, which drives the same shard on `2.1.1` and pins
+the bytes in `spec/help_spec.cr` against `vendor/bubbles/help/help_test.go:64`.
+
+This file stays open (and unsuffixed) only because `bubbletea.cr` and
+`bubbletea-examples` still resolve `2.0.1` / `2.0.4`: their locks are local, so
+moving either pin and re-running its suite is the whole task. Then rename this
+file to `lipgloss.1.fixed.md`.
 
 ## Summary
 

@@ -168,9 +168,10 @@ here is optional coverage: start at **Next up** item 1.
 `lib/` is patched and released separately, so these are written up in
 `shards_issues/<shard>.<n>.md` — with a minimal Crystal-only repro, the Go
 reference behaviour, root cause at `file:line` and a suggested fix — rather than
-fixed in place. Update the file when a fix lands, then flip the spec.
+fixed in place. Update the file when a fix lands, flip the spec, and rename it
+to `<shard>.<n>.fixed.md` so the directory shows at a glance what is still open.
 
-- **`shards_issues/bubbles.1.md` — FIXED in `bubbles` `v2.2.2`.**
+- **`shards_issues/bubbles.1.fixed.md` — FIXED in `bubbles` `v2.2.2`.**
   `Viewport.parseMatches` desynced on any non-ASCII content, so search
   highlights were dropped or misplaced (the port advanced a `String` by
   characters where Go advances bytes). It is now `remaining.byte_slice(...)`, and
@@ -178,7 +179,11 @@ fixed in place. Update the file when a fix lands, then flip the spec.
 - **`shards_issues/lipgloss.1.md`** — `Style#render` converts indexed colours to
   RGB under the `TrueColor` profile, so `Color("240")` renders `38;2;88;88;88`
   where Go renders `38;5;240`. Invisible under `NoTTY` captures; it changes bytes
-  wherever a colour profile is active.
+  wherever a colour profile is active. **Shipped in lipgloss `2.1.1`** — verified
+  from `../bubbles` on that version (`Color("240")` → `38;5;240`, `Color("2")` →
+  `\e[42m`). The file stays open here only because this repo and
+  `bubbletea-examples` still resolve `2.0.1` / `2.0.4`; rename it once either pin
+  moves and its suite is green.
 
 Earlier notes that blamed the `ultraviolet` renderer for the `textinputs`
 trailing-space drift were wrong: both vendored renderers paint a styled trailing
