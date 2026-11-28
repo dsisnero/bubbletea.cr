@@ -24,8 +24,8 @@ inventory_dir: "plans/inventory/"
 `v2.2.0`.** The submodule and all three ledgers track the new pin; the Crystal
 port has landed `7ab4335` (colors compared by value, renderer-tick panic
 recovery), `7dd9c4c` (signal traps through shutdown), `bc55190` (input cleanup owner) and
-`9c65983` (write errors from `Run`) and `b681f23` (`insertAbove` flush), the
-rest of `v2.2.0` is still `missing`, and the example goldens and the released shard are `v2.1.2`:
+`9c65983` (write errors from `Run`), `b681f23` (`insertAbove` flush) and
+`585149e` (query drain), the rest of `v2.2.0` is still `missing`, and the example goldens and the released shard are `v2.1.2`:
 [update plan](bubbletea-v2.2.0-update.md) ·
 [declaration delta](inventory/v2.2.0_delta_symbols.tsv).
 
@@ -48,14 +48,14 @@ backlog (`missing`/`skipped`), not drift.
   from the same widget and runtime sources the port tracks.
 - Ledgers (all three re-based to `v2.2.0` on 2026-11-28): port **372 `ported` /
   1 `partial` / 243 `skipped` / 1 `missing`**; source **336 `mapped` /
-  240 `skipped` / 1 `missing`** (577 items); tests **72 `ported` / 3 `partial` /
-  8 `skipped` / 9 `missing`**. The `missing` rows are exactly the v2.2.0
+  240 `skipped` / 1 `missing`** (577 items); tests **78 `ported` / 3 `partial` /
+  8 `skipped` / 3 `missing`**. The `missing` rows are exactly the v2.2.0
   backlog still open: `ProgramResume` (3 example rows are `skipped` as usual) and
-  the 9 upstream tests not yet ported.
+  the 3 upstream tests not yet ported.
 
 **Current focus:** port `v2.2.0` in release order — `7ab4335`, `7dd9c4c`,
-`bc55190`, `9c65983` and `b681f23` have landed, next is `585149e` (drain query
-replies before releasing the terminal).
+`bc55190`, `9c65983`, `b681f23` and `585149e` have landed, next is `bb45cb6`
+(the Program Resume Protocol, OSC 7577).
 
 **Next up (in order):**
 
@@ -67,9 +67,8 @@ replies before releasing the terminal).
    value and renderer-tick panic recovery), `7dd9c4c` (done: signal traps stay
    installed through shutdown), `bc55190` (done: `shutdown_input` owns the
    cancel reader), `9c65983` (done: write errors surface from `Run`),
-   `b681f23` (done: `insertAbove` flushes the queued view), then
-   `585149e` (drain query replies before releasing the terminal); then
-   `bb45cb6` (resume protocol).
+   `b681f23` (done: `insertAbove` flushes the queued view), `585149e` (done:
+   query replies are drained before release); then `bb45cb6` (resume protocol).
 3. **`examples/program-resume`** — Crystal example + parity spec + golden; it is
    the first example gated on an environment token (`OSC7577_TOKEN`), so the
    capture has to pin both "supported" and "not supported".
@@ -211,6 +210,12 @@ to `<shard>.<n>.fixed.md` so the directory shows at a glance what is still open.
   highlights were dropped or misplaced (the port advanced a `String` by
   characters where Go advances bytes). It is now `remaining.byte_slice(...)`, and
   `spec/pager_parity_spec.cr` is back to `it` and green (1795-byte golden).
+- **`shards_issues/ultraviolet.2.md` — OPEN.** ultraviolet's `EventSingle`
+  includes `Array(Int32)` for Device Attributes replies, but `EventScanner`
+  treats every `Array` as a batch and casts it to `Array(EventSingle)`, so a
+  DA1/DA2 answer raises `TypeCastError` and the stream dies. `bubbletea.cr`
+  works around it in `drain_query_replies` (match `CSI ? params c` in the raw
+  bytes); the workaround goes away once the shard is fixed.
 - **`shards_issues/lipgloss.1.md`** — `Style#render` converts indexed colours to
   RGB under the `TrueColor` profile, so `Color("240")` renders `38;2;88;88;88`
   where Go renders `38;5;240`. Invisible under `NoTTY` captures; it changes bytes
@@ -238,12 +243,12 @@ views`), and `textinputs` is green.
 | Upstream v2.0.10 upgrade | Complete | [Plan](bubbletea-v2.0.10-update.md) |
 | Upstream v2.1.0 upgrade | Complete | [Plan](bubbletea-v2.1.0-update.md) |
 | Upstream v2.1.2 upgrade | Complete, released `v2.1.2` | [Plan](bubbletea-v2.1.2-update.md) |
-| Upstream v2.2.0 upgrade | In progress (5 of 8 commits) | [Plan](bubbletea-v2.2.0-update.md) — pin and ledgers re-based; `ansi` already carries OSC 7577 |
+| Upstream v2.2.0 upgrade | In progress (6 of 8 commits) | [Plan](bubbletea-v2.2.0-update.md) — pin and ledgers re-based; `ansi` already carries OSC 7577 |
 | Program Status Protocol | Complete | OSC 7501 types/encoder from `ansi`, replies typed by `ultraviolet` |
 | Program Resume Protocol | Missing (v2.2.0 backlog) | OSC 7577; the `ansi` side is available (`Ansi::ProgramResume`), the `tea` side is `bb45cb6` |
 | Example parity | 65 of 65 files, all with a Go golden | Every example file has a Crystal port, a parity spec and a Go golden, except `glamour`, which is blocked on its shard. Goldens are generated from the pinned Go sources by `bubbletea-examples/goldens`, with `vendor/bubbles` replaced in; the two port-only examples (`tree`, `viewport`) use checked-in Go models so their oracle is upstream widget behaviour. Examples whose frames contain random draws replay Go's `math/rand` stream through `src/support/go_rand.cr`. `examples/program-resume` exists upstream as of v2.2.0 and has no port yet |
 | Lint baseline | Complete | `make lint` — 0 findings |
-| Test-ledger audit | v2.2.0 backlog open | 72 `ported` / 3 `partial` / 8 `skipped` / 9 `missing` (the 9 are v2.2.0 tests) |
+| Test-ledger audit | v2.2.0 backlog open | 78 `ported` / 3 `partial` / 8 `skipped` / 3 `missing` (the 3 are the resume tests) |
 
 ### Last known state (2026-11-28)
 
@@ -294,7 +299,7 @@ views`), and `textinputs` is green.
 - Ledgers (re-based to `v2.2.0`): port 372 `ported` / 1 `partial` / 243
   `skipped` / 1 `missing` (example programs live in the submodule; the `missing`
   row is `ProgramResume`); source 336 `mapped` / 240 `skipped` / 1 `missing`;
-  tests 72 `ported` / 3 `partial` / 8 `skipped` / 9 `missing`
+  tests 78 `ported` / 3 `partial` / 8 `skipped` / 3 `missing`
 - Pins: `vendor/bubbletea` `v2.2.0` (`f510168`, previous `v2.1.2` `38ddf5f`),
   `vendor/bubbles` `v2.2.2`, `ultraviolet` `1.1.11`, `ansi` `e1d4aff` (local
   lockfile; it carries OSC 7577). The port implements v2.1.2 plus the v2.2.0

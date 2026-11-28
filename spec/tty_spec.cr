@@ -52,6 +52,76 @@ class ReadyModel
   end
 end
 
+# Answers terminal queries written to it by writing the replies to the
+# program's input, like a real terminal would (Go's fakeTerminal).
+class FakeTerminal < IO::Memory
+  def initialize(@input : IO)
+    super()
+  end
+
+  def write(slice : Bytes) : Nil
+    super
+    text = String.new(slice)
+    if text.includes?(Ansi::RequestModeSynchronizedOutput)
+      @input.write("\e[?2026;2$y".to_slice)
+      @input.flush
+    end
+    if text.includes?(Ansi::RequestPrimaryDeviceAttributes)
+      @input.write("\e[?62;22c".to_slice)
+      @input.flush
+    end
+  end
+end
+
+# Records the terminal mode reports the program receives.
+class ModeReportModel
+  include Tea::Model
+
+  getter ready = Channel(Nil).new(1)
+  getter report = Channel(Tea::ModeReportMsg).new(1)
+
+  def init : Tea::Cmd?
+    ready = @ready
+    -> : Tea::Msg? do
+      ready.send(nil) rescue nil
+      nil
+    end
+  end
+
+  def update(msg : Tea::Msg) : Tuple(Tea::Model, Tea::Cmd?)
+    if msg.is_a?(Tea::ModeReportMsg)
+      select
+      when @report.send(msg)
+      else
+      end
+    end
+    {self, nil}
+  end
+
+  def view : Tea::View
+    Tea::View.new("")
+  end
+end
+
+# Reads what is available from +io+ within +span+, or returns "".
+private def read_available(io : IO, span : Time::Span) : String
+  result = Channel(String).new(1)
+  spawn do
+    buffer = Bytes.new(256)
+    count = io.read(buffer)
+    result.send(String.new(buffer[0, count]))
+  rescue
+    result.send("")
+  end
+
+  select
+  when text = result.receive
+    text
+  when timeout(span)
+    ""
+  end
+end
+
 # Counts this process's open descriptors. Linux exposes them through
 # /proc/self/fd, BSD and macOS through /dev/fd.
 private def count_open_fds : Int32?
@@ -285,6 +355,174 @@ describe "non-tty dimensions" do
         reader.close rescue nil
         writer.close rescue nil
       end
+    end
+  end
+end
+
+describe "terminal query drain" do
+  # Port of Go test TestDrainQueryReplies (upstream 585149e, v2.2.0): replies to
+  # queries that arrive after the input reader is cancelled must not be left in
+  # the tty input for the next reader, such as an exec'd process.
+  it "reads pending query replies and stops at the DA1 answer" do
+    reader, writer = IO.pipe
+    begin
+      terminal = FakeTerminal.new(writer)
+      program = Tea.new_program(
+        WindowSizeProbeModel.new,
+        Tea.with_input(reader),
+        Tea.with_output(terminal),
+      )
+      program.tty_input = reader
+      program.tty_output = writer
+
+      # Still buffered, as it is when ExecProcess is returned from Init before
+      # the renderer has flushed.
+      program.execute_query(Ansi::RequestModeSynchronizedOutput)
+
+      start = Time.instant
+      events = program.drain_query_replies(nil)
+      (Time.instant - start).should be < Tea::QUERY_DRAIN_TIMEOUT
+      terminal.to_s.should contain(Ansi::RequestPrimaryDeviceAttributes)
+
+      # The reply is returned, the DA1 reply is not.
+      events.size.should eq(1)
+      report = events[0].should be_a(Tea::ModeReportMsg)
+      report.mode.should eq(Ansi::ModeSynchronizedOutput.value)
+
+      # Nothing but what is typed afterwards is left for the next reader.
+      writer.write("abc".to_slice)
+      read_available(reader, 1.second).should eq("abc")
+    ensure
+      reader.close rescue nil
+      writer.close rescue nil
+    end
+  end
+
+  # Port of Go test TestReleaseTerminalDeliversQueryReplies: releasing the
+  # terminal hands the replies it read to the program.
+  it "delivers drained replies to the program" do
+    reader, writer = IO.pipe
+    begin
+      terminal = FakeTerminal.new(writer)
+      model = ModeReportModel.new
+      program = Tea.new_program(
+        model,
+        Tea.with_input(reader),
+        Tea.with_output(terminal),
+      )
+
+      done = Channel(Nil).new(1)
+      spawn do
+        program.run
+        done.send(nil) rescue nil
+      end
+
+      select
+      when model.ready.receive
+      when timeout(5.seconds)
+        fail "program did not start"
+      end
+
+      # `init_terminal` derives these from the program's IO, which is a pipe
+      # here, so mark them as the terminal after the program has started.
+      program.tty_input = reader
+      program.tty_output = writer
+
+      program.execute_query(Ansi::RequestModeSynchronizedOutput)
+      program.release_terminal(false).should be_nil
+
+      report = select
+      when received = model.report.receive
+        received
+      when timeout(5.seconds)
+        fail "the mode report was not delivered to the program"
+      end
+      report.mode.should eq(Ansi::ModeSynchronizedOutput.value)
+
+      program.quit
+      select
+      when done.receive
+      when timeout(5.seconds)
+        fail "program did not exit"
+      end
+    ensure
+      reader.close rescue nil
+      writer.close rescue nil
+    end
+  end
+
+  # Port of Go test TestShutdownDrainsQueryReplies (issue #1590): a program that
+  # quits right after it starts sends its queries during shutdown; their replies
+  # must be read before the terminal goes back to the shell.
+  it "drains replies during shutdown" do
+    reader, writer = IO.pipe
+    begin
+      terminal = FakeTerminal.new(writer)
+      program = Tea.new_program(
+        WindowSizeProbeModel.new,
+        Tea.with_input(reader),
+        Tea.with_output(terminal),
+      )
+      program.tty_input = reader
+      program.tty_output = writer
+
+      program.execute_query(Ansi::RequestModeSynchronizedOutput)
+      program.shutdown(false)
+
+      terminal.to_s.should contain(Ansi::RequestPrimaryDeviceAttributes)
+
+      writer.write("abc".to_slice)
+      read_available(reader, 1.second).should eq("abc")
+    ensure
+      reader.close rescue nil
+      writer.close rescue nil
+    end
+  end
+
+  # Port of Go test TestDrainQueryRepliesNoPendingQuery: nothing outstanding
+  # means nothing to drain and no DA1 request.
+  it "sends nothing when no query is pending" do
+    reader, writer = IO.pipe
+    begin
+      terminal = FakeTerminal.new(writer)
+      program = Tea.new_program(
+        WindowSizeProbeModel.new,
+        Tea.with_input(reader),
+        Tea.with_output(terminal),
+      )
+      program.tty_input = reader
+      program.tty_output = writer
+
+      program.drain_query_replies(nil).should be_empty
+      terminal.to_s.should eq("")
+    ensure
+      reader.close rescue nil
+      writer.close rescue nil
+    end
+  end
+
+  # Port of Go test TestDrainQueryRepliesOldQuery: the reply to a query sent
+  # long ago has been read by the input reader already.
+  it "sends nothing when the last query is old" do
+    reader, writer = IO.pipe
+    begin
+      terminal = FakeTerminal.new(writer)
+      program = Tea.new_program(
+        WindowSizeProbeModel.new,
+        Tea.with_input(reader),
+        Tea.with_output(terminal),
+      )
+      program.tty_input = reader
+      program.tty_output = writer
+
+      program.execute_query(Ansi::RequestModeSynchronizedOutput)
+      sleep(Tea::QUERY_REPLY_WINDOW + 100.milliseconds)
+
+      program.drain_query_replies(nil).should be_empty
+      terminal.to_s.should eq("")
+    ensure
+      reader.close rescue nil
+      writer.close rescue nil
     end
   end
 end

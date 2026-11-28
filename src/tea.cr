@@ -341,6 +341,10 @@ module Tea
     # from #run once the terminal is restored.
     @write_err : Exception? = nil
     @write_err_mutex = Mutex.new
+    # When a terminal query was last written, or nil once its reply has been
+    # read. See #drain_query_replies.
+    @last_query : Time? = nil
+    @last_query_mutex = Mutex.new
     @finished = Channel(Nil).new
     @mutex = Mutex.new
     @shutdown_mutex = Mutex.new
@@ -993,10 +997,28 @@ module Tea
     # This covers every query that expects a reply, including background,
     # foreground, and cursor color requests, cursor position reports,
     # clipboard reads, and terminal version and termcap queries.
-    private def execute_query(sequence : String)
+    def execute_query(sequence : String)
       return if @disable_input
 
+      note_query
       execute(sequence)
+    end
+
+    # note_query records that a terminal query is about to be written, so its
+    # reply can be read before the terminal is handed back. See
+    # #drain_query_replies.
+    def note_query
+      @last_query_mutex.synchronize { @last_query = Time.utc }
+    end
+
+    # take_last_query returns when a query was last written and forgets it, so a
+    # later drain only acts on queries sent after this point.
+    private def take_last_query : Time?
+      @last_query_mutex.synchronize do
+        last = @last_query
+        @last_query = nil
+        last
+      end
     end
 
     # Flush writes the output buffer to the actual output
@@ -1049,6 +1071,10 @@ module Tea
       shutdown_input
       @cmds.close rescue nil
       stop_renderer(kill)
+      # Read the replies to queries that are still in flight, so they don't end
+      # up in the shell as typed input once the program exits. The program is
+      # shutting down, so the drain only has its own timeout.
+      drain_query_replies(nil)
       restore_terminal_state rescue nil
       @finished.close rescue nil
     end
@@ -1117,6 +1143,15 @@ module Tea
 
       keep_write_err(flush) if reset
 
+      # Replies to queries we sent may still be in flight. Read them now, while
+      # the terminal is still in raw mode, so they don't end up as input for
+      # whoever gets the terminal next, e.g. an exec'd process. The program gets
+      # them once its event loop resumes.
+      events = drain_query_replies(nil)
+      unless events.empty?
+        spawn { events.each { |event| send(event) } }
+      end
+
       restore_input
     end
 
@@ -1183,6 +1218,9 @@ module Tea
           # With input disabled, keyboard enhancement queries would leak their
           # terminal responses after the program exits.
           cursed.no_input = @disable_input
+          # Queries the renderer writes are recorded so their replies can be
+          # drained before the terminal is handed back.
+          cursed.on_query = -> { note_query }
           @renderer = cursed
         end
       end

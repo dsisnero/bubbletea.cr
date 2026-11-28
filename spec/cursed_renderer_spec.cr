@@ -357,6 +357,24 @@ describe Tea::CursedRenderer do
     end
   end
 
+  describe "queries" do
+    # Port of Go test TestCursedRendererReportsQueries (upstream 585149e): the
+    # keyboard enhancements query counts as a terminal query, so the program can
+    # drain its reply before handing the terminal back.
+    it "reports the queries it writes" do
+      output = IO::Memory.new
+      renderer = new_test_renderer(output)
+      queries = 0
+      renderer.on_query = -> { queries += 1 }
+
+      renderer.render(Tea::View.new("hello"))
+      renderer.flush(false)
+
+      output.to_s.should contain(Ansi::RequestKittyKeyboard)
+      queries.should eq(1)
+    end
+  end
+
   describe "insert above" do
     it "uses the view height before the first flush" do
       # Port of Go test TestCursedRenderer_insertAboveBeforeFirstFlush. Since

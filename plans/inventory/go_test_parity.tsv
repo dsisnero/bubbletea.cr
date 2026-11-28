@@ -88,9 +88,9 @@ tea_test.go::test::TestTeaRendererFlushPanic	ported	spec/tea_spec.cr	"v2.2.0 ren
 tea_test.go::test::TestTeaRunReturnsPrintWriteError	ported	spec/tea_spec.cr	"v2.2.0 a failed print above the program is reported as a write error"
 tea_test.go::test::TestTeaRunReturnsWriteError	ported	spec/tea_spec.cr	"v2.2.0 first output write error is returned from run and is not a killed program"
 tea_test.go::test::TestTeaRunWriteErrorDoesNotCarryOver	ported	spec/tea_spec.cr	"v2.2.0 a write error belongs to its run: the next run starts clean (one-shot failing writer, same program)"
-tty_drain_test.go::test::TestCursedRendererReportsQueries	missing	-	v2.2.0 terminal query drain, see plans/bubbletea-v2.2.0-update.md
-tty_drain_test.go::test::TestDrainQueryReplies	missing	-	v2.2.0 terminal query drain, see plans/bubbletea-v2.2.0-update.md
-tty_drain_test.go::test::TestDrainQueryRepliesNoPendingQuery	missing	-	v2.2.0 terminal query drain, see plans/bubbletea-v2.2.0-update.md
-tty_drain_test.go::test::TestDrainQueryRepliesOldQuery	missing	-	v2.2.0 terminal query drain, see plans/bubbletea-v2.2.0-update.md
-tty_drain_test.go::test::TestReleaseTerminalDeliversQueryReplies	missing	-	v2.2.0 terminal query drain, see plans/bubbletea-v2.2.0-update.md
-tty_drain_test.go::test::TestShutdownDrainsQueryReplies	missing	-	v2.2.0 terminal query drain, see plans/bubbletea-v2.2.0-update.md
+tty_drain_test.go::test::TestCursedRendererReportsQueries	ported	spec/cursed_renderer_spec.cr	"v2.2.0 the renderer reports the queries it writes"
+tty_drain_test.go::test::TestDrainQueryReplies	ported	spec/tty_spec.cr	"v2.2.0 drain reads pending replies, stops at the DA1 answer (raw-byte matcher: ultraviolet.2)"
+tty_drain_test.go::test::TestDrainQueryRepliesNoPendingQuery	ported	spec/tty_spec.cr	"v2.2.0 no pending query means no DA1 request"
+tty_drain_test.go::test::TestDrainQueryRepliesOldQuery	ported	spec/tty_spec.cr	"v2.2.0 a reply older than the reply window is not drained"
+tty_drain_test.go::test::TestReleaseTerminalDeliversQueryReplies	ported	spec/tty_spec.cr	"v2.2.0 releaseTerminal hands the drained replies to the program"
+tty_drain_test.go::test::TestShutdownDrainsQueryReplies	ported	spec/tty_spec.cr	"v2.2.0 shutdown drains query replies before the shell gets the terminal (#1590)"

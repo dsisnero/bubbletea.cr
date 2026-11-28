@@ -65,7 +65,20 @@ the v2.1.2 tree.
   `spec/cursed_renderer_spec.cr`; the existing before-first-flush and
   line-boundary specs were updated the way upstream updated them.
   Four example goldens moved with it (see **Goldens** below).
-- [ ] `585149e` (#1894) — drain terminal query replies before release
+- [x] `585149e` (#1894) — `drain_query_replies` sends a DA1 request and reads
+  input until the terminal answers it, so replies to earlier queries do not end
+  up in the shell (#1590). `note_query` records when a query was written (from
+  `execute_query` and from the renderer's new `on_query` hook); `shutdown` and
+  `release_terminal` drain, and the latter delivers what it read back to the
+  program. Constants `QUERY_DRAIN_TIMEOUT` (500 ms) and `QUERY_REPLY_WINDOW`
+  (1 s).
+  Divergences: ultraviolet's `Event` union cannot deliver the DA1 answer (see
+  [shards_issues/ultraviolet.2.md](../shards_issues/ultraviolet.2.md)), so the
+  DA1 reply is matched in the raw bytes and the earlier replies are parsed from
+  that buffer; and the drain relies on its timeout instead of the program
+  context, because `ExecutionContext` carries one cancel listener.
+  All six `tty_drain_test.go` tests → `spec/tty_spec.cr` and
+  `spec/cursed_renderer_spec.cr`.
 - [ ] `b78ae0e` (#1905) — `ansi` bump (local pin is `e1d4aff`, which carries
   OSC 7577; nothing to change in `src/`)
 - [ ] `bb45cb6` (#1908) — Program Resume Protocol (OSC 7577)

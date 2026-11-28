@@ -8,6 +8,14 @@ module Tea
   # inputReadLoopTimeout).
   INPUT_READ_LOOP_TIMEOUT = 500.milliseconds
 
+  # QUERY_DRAIN_TIMEOUT bounds how long #drain_query_replies waits for the
+  # terminal to answer.
+  QUERY_DRAIN_TIMEOUT = 500.milliseconds
+
+  # QUERY_REPLY_WINDOW is how long after a query its reply may still be on its
+  # way. The input reader reads replies that arrive later than that.
+  QUERY_REPLY_WINDOW = 1.second
+
   # SuspendMsg signals the program should suspend (Ctrl+Z)
   struct SuspendMsg
     include Msg
@@ -41,9 +49,11 @@ module Tea
   class Program
     @console : Ultraviolet::Console? = nil
 
-    # TTY input/output file descriptors
-    @tty_input : IO::FileDescriptor? = nil
-    @tty_output : IO::FileDescriptor? = nil
+    # TTY input/output file descriptors. Exposed so specs can drive the
+    # terminal-query drain, which only runs for a real TTY (Go's in-package
+    # tests assign `p.ttyInput`/`p.ttyOutput` the same way).
+    property tty_input : IO::FileDescriptor? = nil
+    property tty_output : IO::FileDescriptor? = nil
 
     # Previous TTY states for restoration
     @previous_tty_input_state : Ultraviolet::TtyState? = nil
@@ -284,6 +294,128 @@ module Tea
 
     private def debug_input(message : String)
       STDERR.puts(message) if ENV["TEA_DEBUG_IO"]?
+    end
+
+    # drain_query_replies reads the replies to terminal queries that may still
+    # be in flight after the input reader has stopped, and returns them.
+    # Otherwise they stay in the tty input queue for the next reader: a process
+    # started with ExecProcess, or the shell once the program exits (#1590).
+    #
+    # It sends a Primary Device Attributes (DA1) request and reads input until
+    # the terminal answers it. Terminals answer requests in order, so by then
+    # every earlier reply has been read. Nothing is drained when the last query
+    # was sent long enough ago for its reply to have been read already.
+    #
+    # Divergences:
+    # - ultraviolet's `Event` union has no `PrimaryDeviceAttributesEvent` (the
+    #   scanner produces `Array(Int32)` and the channel cast raises), so the DA1
+    #   answer is matched in the raw bytes and the replies before it are then
+    #   parsed by a reader over that buffer. See shards_issues/ultraviolet.2.md.
+    # - Go cancels the drain through the program context; this port relies on
+    #   the bounded timeout, because ExecutionContext carries one cancel
+    #   listener and the program already owns it.
+    def drain_query_replies(ctx : ExecutionContext?) : Array(Msg)
+      last = take_last_query
+      return [] of Msg unless last
+      return [] of Msg if Time.utc - last > QUERY_REPLY_WINDOW
+      return [] of Msg if ctx.try(&.cancelled?)
+      input = @input
+      return [] of Msg if @tty_input.nil? || @tty_output.nil? || input.nil?
+
+      # Make sure the pending queries themselves have been written, followed by
+      # the DA1 request that marks the end of their replies.
+      execute(Ansi::RequestPrimaryDeviceAttributes)
+      if err = flush
+        keep_write_err(err)
+        return [] of Msg
+      end
+
+      replies = read_until_da1(input)
+      # Everything before the DA1 answer is a reply to one of our queries.
+      return [] of Msg if replies.empty?
+
+      parse_events(replies)
+    end
+
+    # read_until_da1 reads from +input+ until the terminal answers the DA1
+    # request, the drain times out, or reading fails. It returns the bytes that
+    # arrived before the DA1 answer.
+    private def read_until_da1(input : IO) : Bytes
+      reader = Ultraviolet::CancelReader.new(input)
+      finished = Channel(Nil).new(1)
+      buffer = IO::Memory.new
+      begin
+        spawn do
+          select
+          when timeout(QUERY_DRAIN_TIMEOUT)
+            reader.cancel
+          when finished.receive
+          end
+        end
+
+        chunk = Bytes.new(256)
+        loop do
+          count = begin
+            reader.read(chunk)
+          rescue Ultraviolet::CancelError
+            break
+          end
+          break if count <= 0
+
+          buffer.write(chunk[0, count])
+          break if da1_reply_start(buffer.to_slice)
+        end
+      rescue IO::Error
+        # A closed or failed reader ends the drain with what has arrived.
+      ensure
+        finished.send(nil) rescue nil
+        reader.close rescue nil
+      end
+
+      data = buffer.to_slice
+      if start = da1_reply_start(data)
+        data[0, start]
+      else
+        data
+      end
+    end
+
+    # da1_reply_start returns the offset of the Primary Device Attributes reply
+    # (`CSI ? params c`) in +bytes+, or nil while it has not arrived in full.
+    private def da1_reply_start(bytes : Bytes) : Int32?
+      text = String.new(bytes)
+      search = 0
+      while start = text.index("\e[?", search)
+        index = start + 3
+        while index < text.size && (text[index].ascii_number? || text[index] == ';')
+          index += 1
+        end
+        return start if index < text.size && text[index] == 'c' && index > start + 3
+
+        search = start + 1
+      end
+      nil
+    end
+
+    # parse_events turns the bytes of terminal replies into program messages.
+    private def parse_events(bytes : Bytes) : Array(Msg)
+      driver = Ultraviolet::TerminalReader.new(IO::Memory.new(bytes), @env.getenv("TERM"))
+      driver.logger = @logger
+
+      eventc = Channel(Ultraviolet::Event).new
+      spawn do
+        driver.stream_events(eventc, nil)
+      rescue
+        # A malformed reply ends what can be parsed.
+      ensure
+        eventc.close rescue nil
+      end
+
+      events = [] of Msg
+      while event = eventc.receive?
+        events << translate_input_event(event)
+      end
+      events
     end
 
     # Wait for read loop to finish

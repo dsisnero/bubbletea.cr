@@ -24,6 +24,11 @@ module Tea
     # code never touches it.
     getter scr : Ultraviolet::TerminalRenderer
 
+    # on_query is called when the renderer writes a terminal query, so the
+    # program can drain the reply before handing the terminal back. See
+    # Program#note_query.
+    property on_query : Proc(Nil)? = nil
+
     # Cell buffer for tracking screen state
     @cellbuf : Ultraviolet::ScreenBuffer
 
@@ -364,6 +369,12 @@ module Tea
       end
     end
 
+    # query writes a terminal query and reports it to #on_query.
+    private def query(sequence : String)
+      @scr.write_string(sequence)
+      @on_query.try &.call
+    end
+
     # flush_locked is #flush for callers that already hold @mutex.
     private def flush_locked(closing : Bool) : Tuple(Bool, Exception?)
       # A resize invalidated the frame; wait for render to supply the new one
@@ -497,7 +508,7 @@ module Tea
           # re-pushing, so a keyboard change doesn't churn the stack.
           @scr.write_string(Ansi.kitty_keyboard(kitty_flags, 1))
         end
-        @scr.write_string(Ansi::RequestKittyKeyboard) unless closing
+        query(Ansi::RequestKittyKeyboard) unless closing
       end
 
       cc = view.cursor.try(&.color)
