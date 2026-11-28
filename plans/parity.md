@@ -23,9 +23,10 @@ inventory_dir: "plans/inventory/"
 **Pin: `v2.2.0` (`f510168`), bumped and ported 2026-11-28.** All eight functional
 commits of the release are ported, the 24 new upstream tests are in the suite,
 and `examples/program-resume` has a Crystal port, a spec and a golden. The
-submodule, the ledgers and the port are all `v2.2.0`; the shard is not tagged
-yet, and five example captures are still at their v2.1.2 bytes because the new
-`insertAbove` ordering made them race the ticker:
+submodule, the ledgers and the port are all `v2.2.0`, and the example goldens
+were re-generated from the new pin: the captures that the new `insertAbove`
+ordering made race the ticker were re-paced so regenerating the set twice
+changes nothing. The shard is not tagged yet:
 [update plan](bubbletea-v2.2.0-update.md) ·
 [declaration delta](inventory/v2.2.0_delta_symbols.tsv).
 
@@ -48,18 +49,12 @@ failures, 4 pending**.
   240 `skipped`** (577 items); tests **81 `ported` / 3 `partial` / 8 `skipped`**,
   no `missing` rows.
 
-**Current focus:** finish `v2.2.0` — capture determinism for the examples below,
-then tag the release.
+**Current focus:** `v2.2.0` is ported and its goldens are stable; what is left is
+the release.
 
 **Next up (in order):**
 
-1. **Capture determinism for `chat`, `dynamic_textarea`, `progress_animated`,
-   `set_terminal_color`, `textinputs`** — `insertAbove` draws the queued view
-   before inserting, so a print that lands before or after a tick yields two
-   different byte streams. Apply the recipes already on file (drop the racing
-   timer messages on both sides, one key per phase) and re-generate; then update
-   their goldens from the v2.2.0 pin.
-2. **Release `v2.2.0`** — `shard.yml`, `Bubbletea::VERSION`, changelog, tag, the
+1. **Release `v2.2.0`** — `shard.yml`, `Bubbletea::VERSION`, changelog, tag, the
    verification pass from [docs/resuming.md](resuming.md).
 
 **Optional coverage (after the release):**
@@ -114,6 +109,12 @@ then tag the release.
   `spec/go_rand_spec.cr`; proven end to end by `list_fancy H->a`.
 - **Capture determinism recipes** — reuse these before inventing another: wrap
   the model so `Init` returns nil and pace every phase more than a frame apart;
+  in practice **one key or mouse event per phase, then 150 ms** (nine frames at
+  60 fps), with typing sent one character per phase. `chat`,
+  `dynamic_textarea`, `textinputs`, `clickable` and `set_terminal_color` were
+  the ones that still burst events after v2.2.0's `insertAbove` flush, and
+  re-pacing them is what made the full set regenerate cleanly twice
+  (`bubbletea-examples` `1a8b594`);
   drop timer-driven messages on *both* sides (`tea.WithFilter` +
   `capture.Options.Extra` for the cursor blink in `split_editors`, status-message
   timers in `list_fancy`, the next job command in `tui_daemon_combo`); pin
@@ -297,13 +298,16 @@ views`), and `textinputs` is green.
   `goldens/go.mod` now replaces both pinned Go modules, and
   `python3 goldens/generate.py <name>` run twice is the cheapest staleness
   check.
-- All 67 TUI goldens now regenerate through that one entry point (verified by
-  running the whole set twice). Three needed mapping, because a spec may read a
+- All TUI goldens now regenerate through that one entry point (verified by
+  running the whole set twice, after `bubbletea-examples` `1a8b594` re-paced the
+  scripts that raced the v2.2.0 `insertAbove` flush). Three needed mapping, because a spec may read a
   golden that is not `<name>.go.golden` or a harness may take an argument:
   `tabs` writes `tabs_arrows.go.golden`, `table_arrows_esc` runs
   `go run ./table arrows`, and `pipe_no_input.go.golden` stays an explicit
   exception (it is the example's own no-stdin message, not a TUI capture).
-  Two known nondeterminism sources: `textarea` differs on every Go run, and
+  Three known nondeterminism sources: `textarea` differs on every Go run,
+  `query_term`'s startup messages arrive from separate goroutines (its spec
+  compares them as a set), and
   `file_picker`'s first frame can flip to "Bummer. No Files Found." under load
   (the picker races its directory read against the first render) — it
   reproduced the committed bytes on five consecutive runs, and its spec passed
