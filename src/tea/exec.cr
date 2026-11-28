@@ -76,6 +76,11 @@ module Tea
     @stdout : IO? = nil
     @stderr : IO? = nil
 
+    # Environment for the child process, or nil to inherit. Set to a hash
+    # without `Ansi::ProgramResumeTokenEnv` when the parent reports a resume
+    # command, so the child cannot take the program's place.
+    property env : Hash(String, String)? = nil
+
     def initialize(@command : String, @args : Array(String) = [] of String)
     end
 
@@ -100,7 +105,7 @@ module Tea
       input = @stdin || Process::Redirect::Inherit
       output = @stdout || Process::Redirect::Inherit
       error = @stderr || Process::Redirect::Inherit
-      process = Process.new(@command, @args, input: input, output: output, error: error)
+      process = Process.new(@command, @args, input: input, output: output, error: error, env: @env)
       status = process.wait
       unless status.success?
         raise Exception.new("command failed with status #{status.exit_code}: #{@command}")

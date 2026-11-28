@@ -112,6 +112,10 @@ private class TickRenderer
   def on_mouse(msg : Tea::MouseMsg) : Tea::Cmd?
     @inner.on_mouse(msg)
   end
+
+  def reports_program_resume? : Bool
+    @inner.reports_program_resume?
+  end
 end
 
 # Replaces the model's view, mirroring Go's setViewMsg.

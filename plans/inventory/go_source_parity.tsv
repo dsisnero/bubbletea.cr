@@ -578,4 +578,4 @@ xterm.go::struct::TerminalVersionMsg	mapped	src/tea/messages.cr	XTerm query/repo
 examples/program-resume/main.go::method::model.Init	skipped	-	Example program; Go golden parity lives in the bubbletea-examples submodule
 examples/program-resume/main.go::method::model.Update	skipped	-	Example program; Go golden parity lives in the bubbletea-examples submodule
 examples/program-resume/main.go::method::model.View	skipped	-	Example program; Go golden parity lives in the bubbletea-examples submodule
-programresume.go::type::ProgramResume	missing	-	OSC 7577 program resume; blocked on ansi shard support, see plans/bubbletea-v2.2.0-update.md
+programresume.go::type::ProgramResume	mapped	src/tea/program_resume.cr	OSC 7577 program resume; types and encoder from ansi

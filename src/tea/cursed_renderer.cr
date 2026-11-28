@@ -35,6 +35,10 @@ module Tea
     # Last rendered view (for comparison)
     @last_view : View? = nil
 
+    # Program Resume Protocol token from the environment, see
+    # View#program_resume. Empty when the terminal doesn't support it.
+    @resume_token : String
+
     # Environment variables
     @env : Ultraviolet::Environ
 
@@ -84,6 +88,7 @@ module Tea
       @buf = IO::Memory.new
       @env = env
       @term = env.getenv("TERM")
+      @resume_token = env.getenv(Ansi::ProgramResumeTokenEnv)
       @width = width
       @height = height
       @mutex = Mutex.new
@@ -222,6 +227,11 @@ module Tea
         # Report the program status; it is left in place on close.
         if ps = last.program_status
           set_program_status(nil, ps)
+        end
+
+        if pr = last.program_resume
+          # Another program may have replaced the record while we were away.
+          set_program_resume(pr)
         end
 
         # Enable keyboard enhancements
@@ -566,6 +576,11 @@ module Tea
         set_program_status(last_status, view.program_status)
       end
 
+      # Report how to resume the program if it changed.
+      unless program_resume_equals(last_view.try(&.program_resume), view.program_resume)
+        set_program_resume(view.program_resume)
+      end
+
       @scr.render(@cellbuf)
 
       if cur = view.cursor
@@ -634,6 +649,13 @@ module Tea
     # Implements renderer interface
     def render(view : View)
       @mutex.synchronize do
+        # Keep our own copy of the arguments, so a model that reuses its array
+        # can't change what we last reported.
+        if pr = view.program_resume
+          copy = view
+          copy.program_resume = ProgramResume.new(args: pr.args.dup, dir: pr.dir)
+          view = copy
+        end
         @view = view
         @view_stale = false
       end
@@ -907,6 +929,7 @@ module Tea
       return false if !color_equal(a.foreground_color, b.foreground_color)
       return false if !color_equal(a.background_color, b.background_color)
       return false if !program_status_equals(a.program_status, b.program_status)
+      return false if !program_resume_equals(a.program_resume, b.program_resume)
       return false if a.keyboard_enhancements != b.keyboard_enhancements
 
       # Compare cursors
@@ -940,6 +963,42 @@ module Tea
 
     private def program_status_equals(a : ProgramStatus?, b : ProgramStatus?) : Bool
       a == b
+    end
+
+    private def program_resume_equals(a : ProgramResume?, b : ProgramResume?) : Bool
+      return a.nil? && b.nil? if a.nil? || b.nil?
+
+      a.dir == b.dir && a.args == b.args
+    end
+
+    # Reports +pr+ to the terminal. When +pr+ is nil, or can't be reported, the
+    # record is cleared so an outdated command isn't resumed. Nothing is sent
+    # when the terminal didn't give us a token.
+    private def set_program_resume(pr : ProgramResume?)
+      return if @resume_token.empty?
+
+      pid = Process.pid.to_i32
+      now = Time.utc
+      sequence = ""
+      if pr
+        sequence = Ansi.set_program_resume(@resume_token, pid, now, pr)
+      end
+      if sequence.empty?
+        sequence = Ansi.clear_program_resume(@resume_token, pid, now)
+      end
+      @scr.write_string(sequence) unless sequence.empty?
+    end
+
+    # Reports whether the program is telling the terminal how to resume it.
+    def reports_program_resume? : Bool
+      @mutex.synchronize do
+        return false if @resume_token.empty?
+
+        last = @last_view
+        return false unless last
+
+        !last.program_resume.nil?
+      end
     end
 
     # Reports +cur+ to the terminal. When +cur+ is nil, or addresses a

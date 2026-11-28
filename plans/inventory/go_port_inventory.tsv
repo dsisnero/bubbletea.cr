@@ -618,4 +618,4 @@ examples/dynamic-textarea/main.go::method::model.View	method	skipped	-	Example p
 examples/program-resume/main.go::method::model.Init	method	skipped	-	Example program; Go golden parity lives in the bubbletea-examples submodule
 examples/program-resume/main.go::method::model.Update	method	skipped	-	Example program; Go golden parity lives in the bubbletea-examples submodule
 examples/program-resume/main.go::method::model.View	method	skipped	-	Example program; Go golden parity lives in the bubbletea-examples submodule
-programresume.go::type::ProgramResume	type	missing	-	OSC 7577 program resume; blocked on ansi shard support, see plans/bubbletea-v2.2.0-update.md
+programresume.go::type::ProgramResume	type	ported	src/tea/program_resume.cr	OSC 7577 program resume; types and encoder from ansi

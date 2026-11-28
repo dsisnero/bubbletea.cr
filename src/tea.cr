@@ -112,6 +112,23 @@ module Tea
     # program exits, so done and error reports stay visible to the user.
     property program_status : ProgramStatus? = nil
 
+    # ProgramResume, when not nil, tells the terminal how to resume the program
+    # after the terminal restarts, using the Program Resume Protocol (OSC
+    # 7577). Support depends on the terminal: one that supports it sets the
+    # `OSC7577_TOKEN` environment variable (see `EnvMsg`), and nothing is
+    # reported without it. Resuming is a hint the terminal may ignore.
+    #
+    # Changing it sends a new report, and setting it back to nil, or to a
+    # command that can't be reported, clears the record. It is reported again
+    # when the program gets the terminal back after a suspend or Exec. While it
+    # is set, programs started with ExecProcess don't inherit the token, so
+    # they can't take the program's place.
+    #
+    # It is not cleared when the program exits, because a program that exits as
+    # the terminal closes must keep it. When the user quits, leave it nil in
+    # the last view so the terminal doesn't bring the program back.
+    property program_resume : ProgramResume? = nil
+
     # AltScreen puts the program in the alternate screen buffer
     property? alt_screen : Bool = false
 
@@ -1097,6 +1114,10 @@ module Tea
         return
       end
 
+      # A program that resumes itself brings back what it started, so the child
+      # must not be resumed in its place.
+      strip_resume_token(cmd)
+
       # Set up command I/O - these are method calls, not assignments
       if input = @input
         cmd.set_stdin(input)
@@ -1123,6 +1144,19 @@ module Tea
       if callback
         spawn { send(callback.call(err)) }
       end
+    end
+
+    # strip_resume_token removes the Program Resume token from an OS command's
+    # environment while the program reports a resume command, so a child started
+    # with Exec cannot take the program's place.
+    private def strip_resume_token(cmd : ExecCommand)
+      command = cmd.as?(OSExecCommand)
+      renderer = @renderer
+      return unless command && renderer && renderer.reports_program_resume?
+
+      env = command.env || ENV.to_h
+      env.delete(Ansi::ProgramResumeTokenEnv)
+      command.env = env
     end
 
     # releaseTerminal releases terminal control for external commands
@@ -1527,6 +1561,7 @@ require "./tea/ultraviolet"
 
 # Require all message types
 require "./tea/messages"
+require "./tea/program_resume"
 require "./tea/program_status"
 require "./tea/commands"
 require "./tea/key"

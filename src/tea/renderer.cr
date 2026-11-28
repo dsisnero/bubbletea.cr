@@ -71,6 +71,10 @@ module Tea
 
     # Handle a mouse event
     abstract def on_mouse(msg : MouseMsg) : Cmd?
+
+    # Reports whether the program is telling the terminal how to resume it.
+    # See `View#program_resume`.
+    abstract def reports_program_resume? : Bool
   end
 
   # Note: Println and Printf are defined in exec.cr

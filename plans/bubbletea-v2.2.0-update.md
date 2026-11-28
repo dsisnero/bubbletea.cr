@@ -12,13 +12,13 @@ every curated ledger row were built against
 
 ## Status
 
-**Bumped, not ported (2026-11-28).** The submodule points at `v2.2.0` and the
-ledgers are re-based to it, so the parity gates track the new pin. The Crystal
-port still implements **v2.1.2** plus the v2.2.0 work landed so far (see
-**Ported so far** below): the example goldens are still the ones generated from
-the v2.1.2 tree.
+**Ported (2026-11-28).** All eight functional commits are ported, the 24 new
+upstream tests are in the suite, and the example the release added
+(`examples/program-resume`) has a Crystal port, a parity spec and a golden.
+Gates are green. What is left is the release itself and the five captures that
+the new `insertAbove` ordering made timing-dependent (see **Goldens** below).
 
-### Ported so far
+### Ported
 
 - [x] `7ab4335` (#1852) — colors compared by value (`color_equal`) and a
   renderer exception in the ticker fiber recovering into a program shutdown.
@@ -79,9 +79,20 @@ the v2.1.2 tree.
   context, because `ExecutionContext` carries one cancel listener.
   All six `tty_drain_test.go` tests → `spec/tty_spec.cr` and
   `spec/cursed_renderer_spec.cr`.
-- [ ] `b78ae0e` (#1905) — `ansi` bump (local pin is `e1d4aff`, which carries
-  OSC 7577; nothing to change in `src/`)
-- [ ] `bb45cb6` (#1908) — Program Resume Protocol (OSC 7577)
+- [x] `b78ae0e` (#1905) — `ansi` bump: the local pin is `e1d4aff`, which
+  carries OSC 7577 (`Ansi::ProgramResume`, `Ansi.set_program_resume`,
+  `Ansi.clear_program_resume`); `shard.lock` is gitignored, so this is a
+  dependency state rather than a tracked diff
+- [x] `bb45cb6` (#1908) — Program Resume Protocol (OSC 7577):
+  `View#program_resume`, `Tea::ProgramResume` (alias of the `ansi` type), the
+  renderer's resume token, report/clear on change, re-report on resume, the
+  argument copy in `render`, and the token stripped from `ExecProcess` children.
+  `TestCursedRenderer_programResume`,
+  `TestCursedRenderer_programResumeWithoutToken` and
+  `TestExecProcessProgramResumeToken` → `spec/program_resume_spec.cr`.
+  The example is ported in `bubbletea-examples` (`eaaadd2`): a byte-exact
+  golden for the unsupported side plus a signed-report check for the supported
+  side, because a report embeds the pid and the time.
 
 What this bump did:
 
@@ -150,10 +161,10 @@ Already in `plans/inventory/go_test_parity.tsv` as `missing`; flip each row to
   `TestDrainQueryRepliesNoPendingQuery`, `TestDrainQueryRepliesOldQuery`,
   `TestCursedRendererReportsQueries`.
 
-## Porting checklist
+## Porting checklist (done)
 
 1. **Sweep before porting.** Search `src/` for each behaviour first — several
-   fixes overlap with work this port already did its own way
+   fixes overlapped with work this port already did its own way
    (`insert_above`'s before-first-flush height, the renderer stop handshake,
    `cancel_reader` ownership, the signal traps). Never add a second
    implementation beside one that already behaves correctly; record a

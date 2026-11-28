@@ -75,9 +75,9 @@ cursed_renderer_test.go::test::TestCursedRenderer_insertAboveBeforeEnteringAltSc
 cursed_renderer_test.go::test::TestCursedRenderer_insertAboveFlushesQueuedView	ported	spec/cursed_renderer_spec.cr	"v2.2.0 insertAbove flushes the queued view before writing its lines"
 cursed_renderer_test.go::test::TestCursedRenderer_uncomparableViewColors	skipped	-	Crystal has one color type (Colorful::Color, three floats), so uncomparable color values cannot exist and the panic path has no counterpart; the redraw decision it exercises is covered by TestCursedRenderer_viewColorChanges
 cursed_renderer_test.go::test::TestCursedRenderer_viewColorChanges	ported	spec/cursed_renderer_spec.cr	"v2.2.0 colors compared by value; the same color does not redraw, nil resets"
-programresume_test.go::test::TestCursedRenderer_programResume	missing	-	v2.2.0 Program Resume Protocol (OSC 7577), see plans/bubbletea-v2.2.0-update.md
-programresume_test.go::test::TestCursedRenderer_programResumeWithoutToken	missing	-	v2.2.0 Program Resume Protocol (OSC 7577), see plans/bubbletea-v2.2.0-update.md
-programresume_test.go::test::TestExecProcessProgramResumeToken	missing	-	v2.2.0 Program Resume Protocol (OSC 7577), see plans/bubbletea-v2.2.0-update.md
+programresume_test.go::test::TestCursedRenderer_programResume	ported	spec/program_resume_spec.cr	"v2.2.0 reports the command, re-reports changes, clears what it cannot report, keeps the record across close, reports again on resume"
+programresume_test.go::test::TestCursedRenderer_programResumeWithoutToken	ported	spec/program_resume_spec.cr	"v2.2.0 nothing is reported without OSC7577_TOKEN"
+programresume_test.go::test::TestExecProcessProgramResumeToken	ported	spec/program_resume_spec.cr	"v2.2.0 ExecProcess children lose the token while the program reports a resume command"
 shutdown_input_test.go::test::TestProgramCanceledInput	ported	spec/tty_spec.cr	"v2.2.0 real pipe + cancel reader; Kill and external cancel interrupt the read and leave the borrowed input open (no context.Canceled cause in Crystal)"
 shutdown_input_test.go::test::TestShutdownClosesInputOnce	skipped	-	Go-only white-box test over unexported cancelReader/readLoopDone; shutdown_input nils the field before closing, so a later run cannot close the same reader twice
 shutdown_input_test.go::test::TestShutdownDefersCloseAfterInputTimeout	skipped	-	Go-only white-box test over unexported cancelReader/readLoopDone with testing/synctest; shutdown_input defers the close to a fiber until the loop exits, which a spec cannot observe without those fields

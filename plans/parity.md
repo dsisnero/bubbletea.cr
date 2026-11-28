@@ -20,25 +20,22 @@ inventory_dir: "plans/inventory/"
 
 ## Where we are
 
-**Pin: `v2.2.0` (`f510168`), bumped 2026-11-28. Port: `v2.1.2` + part of
-`v2.2.0`.** The submodule and all three ledgers track the new pin; the Crystal
-port has landed `7ab4335` (colors compared by value, renderer-tick panic
-recovery), `7dd9c4c` (signal traps through shutdown), `bc55190` (input cleanup owner) and
-`9c65983` (write errors from `Run`), `b681f23` (`insertAbove` flush) and
-`585149e` (query drain), the rest of `v2.2.0` is still `missing`, and the example goldens and the released shard are `v2.1.2`:
+**Pin: `v2.2.0` (`f510168`), bumped and ported 2026-11-28.** All eight functional
+commits of the release are ported, the 24 new upstream tests are in the suite,
+and `examples/program-resume` has a Crystal port, a spec and a golden. The
+submodule, the ledgers and the port are all `v2.2.0`; the shard is not tagged
+yet, and five example captures are still at their v2.1.2 bytes because the new
+`insertAbove` ordering made them race the ticker:
 [update plan](bubbletea-v2.2.0-update.md) ·
 [declaration delta](inventory/v2.2.0_delta_symbols.tsv).
 
 **Recently completed:** the whole **`v2.1.2` port** (all 24 upstream commits, 28
 new upstream tests), a full golden regeneration against the previous pin, and the
-**`v2.1.2` release, tagged 2026-11-28**. Every example file has a parity spec
-and a Go golden, `glamour` excepted (it needs a shard); the library suite is
-**195 examples**, and the submodule suite is **87 examples, 0 failures,
-4 pending**.
-
-**Baselines.** Upstream pin and ledgers are **v2.2.0** (`f510168`); the port, the
-goldens and the release are **v2.1.2** (`38ddf5f`). The v2.2.0 ledger rows are
-backlog (`missing`/`skipped`), not drift.
+**`v2.1.2` release, tagged 2026-11-28**; and now the **`v2.2.0` port** (8
+functional commits, 24 new upstream tests, one new example). Every example file
+has a parity spec and a Go golden, `glamour` excepted (it needs a shard); the
+library suite is **214 examples**, and the submodule suite is **89 examples, 0
+failures, 4 pending**.
 
 - Dependencies: `ultraviolet` **1.1.11**, `ansi` **`e1d4aff`** (it carries the
   Program Resume Protocol, OSC 7577; 1.1.9 moved the grapheme splitter into
@@ -46,40 +43,30 @@ backlog (`missing`/`skipped`), not drift.
   `Ansi::Grapheme.cluster_end`), `bubbles` **v2.2.2** (tag) and `vendor/bubbles`
   **v2.2.2**. `goldens/go.mod` replaces both pinned Go modules, so goldens build
   from the same widget and runtime sources the port tracks.
-- Ledgers (all three re-based to `v2.2.0` on 2026-11-28): port **372 `ported` /
-  1 `partial` / 243 `skipped` / 1 `missing`**; source **336 `mapped` /
-  240 `skipped` / 1 `missing`** (577 items); tests **78 `ported` / 3 `partial` /
-  8 `skipped` / 3 `missing`**. The `missing` rows are exactly the v2.2.0
-  backlog still open: `ProgramResume` (3 example rows are `skipped` as usual) and
-  the 3 upstream tests not yet ported.
+- Ledgers (all three on `v2.2.0`): port **373 `ported` / 1 `partial` / 243
+  `skipped`** (example programs live in the submodule); source **337 `mapped` /
+  240 `skipped`** (577 items); tests **81 `ported` / 3 `partial` / 8 `skipped`**,
+  no `missing` rows.
 
-**Current focus:** port `v2.2.0` in release order — `7ab4335`, `7dd9c4c`,
-`bc55190`, `9c65983`, `b681f23` and `585149e` have landed, next is `bb45cb6`
-(the Program Resume Protocol, OSC 7577).
+**Current focus:** finish `v2.2.0` — capture determinism for the examples below,
+then tag the release.
 
 **Next up (in order):**
 
-1. ~~**`ansi` OSC 7577**~~ — **done**: the local shard pin is `e1d4aff`, which
-   carries `Ansi::ProgramResume`, `Ansi.set_program_resume`,
-   `Ansi.clear_program_resume` and `Ansi::ProgramResumeTokenEnv` (the lockfile is
-   gitignored, so this is a dependency state, not a tracked diff).
-2. **Behaviour commits, in release order** — `7ab4335` (done: colours compared by
-   value and renderer-tick panic recovery), `7dd9c4c` (done: signal traps stay
-   installed through shutdown), `bc55190` (done: `shutdown_input` owns the
-   cancel reader), `9c65983` (done: write errors surface from `Run`),
-   `b681f23` (done: `insertAbove` flushes the queued view), `585149e` (done:
-   query replies are drained before release); then `bb45cb6` (resume protocol).
-3. **`examples/program-resume`** — Crystal example + parity spec + golden; it is
-   the first example gated on an environment token (`OSC7577_TOKEN`), so the
-   capture has to pin both "supported" and "not supported".
-4. **Regenerate goldens and fixtures** — the renderer commits move when a queued
-   view is drawn relative to printed lines, so re-run the whole set twice; then
-   re-derive `v2_control_sequences_spec.cr` and
-   `startup_shutdown_sequences_spec.cr` if the query stream moved.
-5. **Flip the new ledger rows and release** — 1 port row, 1 source row and 24
-   test rows; then `v2.2.0` once steps 1–4 are green.
+1. **Capture determinism for `chat`, `dynamic_textarea`, `progress_animated`,
+   `set_terminal_color`, `textinputs`** — `insertAbove` draws the queued view
+   before inserting, so a print that lands before or after a tick yields two
+   different byte streams. Apply the recipes already on file (drop the racing
+   timer messages on both sides, one key per phase) and re-generate; then update
+   their goldens from the v2.2.0 pin.
+2. **Release `v2.2.0`** — `shard.yml`, `Bubbletea::VERSION`, changelog, tag, the
+   verification pass from [docs/resuming.md](resuming.md).
+3. **`shards_issues/ultraviolet.2.md`** — ultraviolet `main` (`4ef23e0`) fixes
+   the DA1/DA2 scanner, but no tag carries it yet; when one does, `make update`,
+   drop the raw-byte workaround in `drain_query_replies`, and rename the file to
+   `.fixed.md`.
 
-**Optional coverage (after v2.2.0):**
+**Optional coverage (after the release):**
 
 1. **`canvas` teatest spec** — needs the `teatest` dev shard declared
    and its golden fixture; `canvas_parity_spec.cr` already covers the example, so
@@ -192,9 +179,9 @@ its `H->a` variant, `tui_daemon_combo`, `split_editors`, `clickable`,
 From the repository root run `make format`, `make lint`, `make test`,
 `make check-parity`, `make parity-specs`, `make build-examples`, and in
 `bubbletea-examples` (with `lib/bubbletea` synced to this repository's `HEAD`)
-`crystal spec` — expect **195 library examples**, **87 example specs, 0 failures,
-4 pending** and every parity gate green. The pin is ahead of the port
-(`v2.2.0` vs `v2.1.2`), so start at **Next up** item 1 in
+`crystal spec` — expect **214 library examples**, **89 example specs, 0 failures,
+4 pending** and every parity gate green. The port is on `v2.2.0` and the release
+is pending, so start at **Next up** item 1 in
 [the v2.2.0 update plan](bubbletea-v2.2.0-update.md).
 
 ### Known shard bugs (fixed outside this repository)
@@ -247,12 +234,12 @@ views`), and `textinputs` is green.
 | Upstream v2.0.10 upgrade | Complete | [Plan](bubbletea-v2.0.10-update.md) |
 | Upstream v2.1.0 upgrade | Complete | [Plan](bubbletea-v2.1.0-update.md) |
 | Upstream v2.1.2 upgrade | Complete, released `v2.1.2` | [Plan](bubbletea-v2.1.2-update.md) |
-| Upstream v2.2.0 upgrade | In progress (6 of 8 commits) | [Plan](bubbletea-v2.2.0-update.md) — pin and ledgers re-based; `ansi` already carries OSC 7577 |
+| Upstream v2.2.0 upgrade | Complete, release pending | [Plan](bubbletea-v2.2.0-update.md) — all 8 commits ported; five example captures await capture-determinism work |
 | Program Status Protocol | Complete | OSC 7501 types/encoder from `ansi`, replies typed by `ultraviolet` |
-| Program Resume Protocol | Missing (v2.2.0 backlog) | OSC 7577; the `ansi` side is available (`Ansi::ProgramResume`), the `tea` side is `bb45cb6` |
-| Example parity | 65 of 65 files, all with a Go golden | Every example file has a Crystal port, a parity spec and a Go golden, except `glamour`, which is blocked on its shard. Goldens are generated from the pinned Go sources by `bubbletea-examples/goldens`, with `vendor/bubbles` replaced in; the two port-only examples (`tree`, `viewport`) use checked-in Go models so their oracle is upstream widget behaviour. Examples whose frames contain random draws replay Go's `math/rand` stream through `src/support/go_rand.cr`. `examples/program-resume` exists upstream as of v2.2.0 and has no port yet |
+| Program Resume Protocol | Complete | OSC 7577: `View#program_resume`, `Tea::ProgramResume` from `ansi`, `ExecProcess` token stripping; `examples/program-resume` ported |
+| Example parity | 66 of 66 files, all with a Go golden | Every example file has a Crystal port, a parity spec and a Go golden, except `glamour`, which is blocked on its shard. Goldens are generated from the pinned Go sources by `bubbletea-examples/goldens`, with `vendor/bubbles` replaced in; the two port-only examples (`tree`, `viewport`) use checked-in Go models so their oracle is upstream widget behaviour. Examples whose frames contain random draws replay Go's `math/rand` stream through `src/support/go_rand.cr`. `examples/program-resume` is ported with a golden for its unsupported side and a signed-report check for its supported side |
 | Lint baseline | Complete | `make lint` — 0 findings |
-| Test-ledger audit | v2.2.0 backlog open | 78 `ported` / 3 `partial` / 8 `skipped` / 3 `missing` (the 3 are the resume tests) |
+| Test-ledger audit | Complete | 81 `ported` / 3 `partial` / 8 `skipped`, no `missing` rows |
 
 ### Last known state (2026-11-28)
 
@@ -299,16 +286,14 @@ views`), and `textinputs` is green.
   `v2.2.2` tag, and the target puts `src/` first on `CRYSTAL_PATH` so the
   published `lib/bubbletea` copy cannot shadow the working tree)
 - `bubbletea-examples` `crystal spec` (with `lib/bubbletea` synced to this
-  repository's `HEAD`) — pass, 87 examples, 4 pending, 0 failures
-- Ledgers (re-based to `v2.2.0`): port 372 `ported` / 1 `partial` / 243
-  `skipped` / 1 `missing` (example programs live in the submodule; the `missing`
-  row is `ProgramResume`); source 336 `mapped` / 240 `skipped` / 1 `missing`;
-  tests 78 `ported` / 3 `partial` / 8 `skipped` / 3 `missing`
+  repository's `HEAD`) — pass, 89 examples, 4 pending, 0 failures
+- Ledgers (on `v2.2.0`): port 373 `ported` / 1 `partial` / 243 `skipped`
+  (example programs live in the submodule); source 337 `mapped` / 240 `skipped`;
+  tests 81 `ported` / 3 `partial` / 8 `skipped`, no `missing` rows
 - Pins: `vendor/bubbletea` `v2.2.0` (`f510168`, previous `v2.1.2` `38ddf5f`),
   `vendor/bubbles` `v2.2.2`, `ultraviolet` `1.1.11`, `ansi` `e1d4aff` (local
-  lockfile; it carries OSC 7577). The port implements v2.1.2 plus the v2.2.0
-  commits landed so far; see the [v2.2.0 update plan](bubbletea-v2.2.0-update.md)
-  for what is left
+  lockfile; it carries OSC 7577). The port implements v2.2.0; the release is
+  pending (see the [v2.2.0 update plan](bubbletea-v2.2.0-update.md))
 - Fixtures: `spec/parity/v2_control_sequences_spec.cr` is re-derived from Go and
   verified against the pinned sources, `spec/startup_shutdown_sequences_spec.cr`
   pins Go's exact startup/shutdown bytes for a fast-quit program, and the example

@@ -98,5 +98,10 @@ module Tea
     def on_mouse(msg : MouseMsg) : Cmd?
       nil
     end
+
+    # A nil renderer never reports a resume command.
+    def reports_program_resume? : Bool
+      false
+    end
   end
 end
