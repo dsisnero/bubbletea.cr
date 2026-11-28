@@ -341,7 +341,7 @@ module Tea
     @mutex = Mutex.new
     @shutdown_mutex = Mutex.new
     @shutdown_done = false
-    @signal_stop : Channel(Nil)? = nil
+    @signals_installed : Bool = false
 
     # Output handling
     property output : IO? = nil
@@ -686,6 +686,9 @@ module Tea
         end
       ensure
         @started = false
+        # Traps stay installed through shutdown (see #start_signal_handler) and
+        # are restored only now, after the terminal has been given back.
+        stop_signal_handler
         cancel_signal.close rescue nil
         trace_file.try(&.close)
         if tty = opened_tty
@@ -1013,7 +1016,6 @@ module Tea
       return unless should_shutdown
 
       @running = false
-      stop_signal_handler
       @cancel_reader.try(&.cancel)
       @cmds.close rescue nil
       wait_for_read_loop unless kill
@@ -1321,12 +1323,17 @@ module Tea
       shutdown(true)
     end
 
+    # Installs the SIGINT/SIGTERM traps.
+    #
+    # They forward every signal, not only the first, and stay installed until
+    # #stop_signal_handler runs at the end of #run — after the terminal has been
+    # restored. A signal that arrives while the terminal is being restored is
+    # then caught and dropped (see the @shutdown_done guard) instead of taking
+    # the runtime's default path, which would kill the process before the
+    # terminal is restored (#1849).
     private def start_signal_handler
       return if @disable_signal_handler
       return if @ignore_signals
-
-      stop = Channel(Nil).new(1)
-      @signal_stop = stop
 
       {% if flag?(:unix) %}
         Signal::INT.trap do
@@ -1340,20 +1347,22 @@ module Tea
         Signal::TERM.trap do
           spawn { send(QuitMsg.new) unless @ignore_signals || @shutdown_done }
         end
-
-        spawn do
-          stop.receive
-          Signal::INT.reset
-          Signal::TERM.reset
-        end
+        @signals_installed = true
       {% end %}
     end
 
+    # Restores the default signal actions. Runs at the end of #run, not when
+    # shutdown starts: Go keeps its signal subscription alive until Run
+    # returns, so a second SIGINT during shutdown cannot kill the process
+    # before the terminal is restored.
     private def stop_signal_handler
-      if stop = @signal_stop
-        stop.send(nil) rescue nil
-        @signal_stop = nil
-      end
+      return unless @signals_installed
+
+      @signals_installed = false
+      {% if flag?(:unix) %}
+        Signal::INT.reset
+        Signal::TERM.reset
+      {% end %}
     end
 
     # Matches Go's shouldQuerySynchronizedOutput terminal heuristic.

@@ -198,6 +198,42 @@ class FlushPanicRenderer < Tea::NilRenderer
   end
 end
 
+# Output whose writes take time, so a program's shutdown stays open long enough
+# for a spec to land a signal inside it (see the signal-lifetime spec).
+class SlowOutput < IO::Memory
+  def initialize(@delay : Time::Span)
+    super()
+  end
+
+  def write(slice : Bytes) : Nil
+    sleep @delay
+    super
+  end
+end
+
+# Renders once and then keeps running until something interrupts it.
+class SignalModel
+  include Tea::Model
+
+  getter first_view = Channel(Nil).new(1)
+
+  def init : Tea::Cmd?
+    nil
+  end
+
+  def update(msg : Tea::Msg) : Tuple(Tea::Model, Tea::Cmd?)
+    {self, nil}
+  end
+
+  def view : Tea::View
+    select
+    when @first_view.send(nil)
+    else
+    end
+    Tea::View.new("signal parity")
+  end
+end
+
 private def new_noninteractive_program(model : Tea::Model, ctx : Tea::ExecutionContext) : Tea::Program
   Tea.new_program(
     model,
@@ -323,6 +359,55 @@ describe "Tea" do
       ensure
         writer.close
       end
+    end
+  end
+
+  describe "signals" do
+    # Port of Go test TestHandleSignalsCatchesSecondSignalDuringShutdown
+    # (upstream 7dd9c4c, v2.2.0, issue #1849): the SIGINT trap stays installed
+    # until Run returns, so a second SIGINT that arrives while the terminal is
+    # being restored is caught and dropped. Surviving is the assertion: with the
+    # traps restored when shutdown starts, the runtime's default action would
+    # terminate this process before `run` returned.
+    it "keeps catching SIGINT while the program shuts down" do
+      model = SignalModel.new
+      # Slow writes keep the restore window open: stop_renderer flushes the last
+      # frame and the epilogue before Run returns.
+      program = Tea.new_program(
+        model,
+        Tea.with_input(nil),
+        Tea.with_output(SlowOutput.new(300.milliseconds)),
+      )
+
+      finished = Channel(Exception?).new(1)
+      spawn { finished.send(program.run[1]) }
+
+      select
+      when model.first_view.receive
+      when timeout(5.seconds)
+        fail "the program never rendered; SIGINT would hit the default handler"
+      end
+
+      Process.signal(Signal::INT, Process.pid)
+
+      # @running drops at the start of shutdown, before the terminal is
+      # restored, so a signal sent now lands inside the window that must still
+      # be covered by the program's trap.
+      deadline = Time.instant + 5.seconds
+      until !program.running?
+        fail "the program did not start shutting down" if Time.instant > deadline
+        sleep 1.millisecond
+      end
+      Process.signal(Signal::INT, Process.pid)
+
+      result = select
+      when err = finished.receive
+        err
+      when timeout(5.seconds)
+        fail "the program did not finish after SIGINT"
+      end
+
+      result.should be_a(Tea::InterruptedError)
     end
   end
 

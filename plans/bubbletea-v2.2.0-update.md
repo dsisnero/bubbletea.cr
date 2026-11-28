@@ -28,7 +28,12 @@ the v2.1.2 tree.
   color type (`Colorful::Color`, three floats), so uncomparable color values
   cannot exist; the redraw decision it exercises is covered by the
   view-color-changes spec.
-- [ ] `7dd9c4c` (#1853) — keep the signal subscription alive through shutdown
+- [x] `7dd9c4c` (#1853) — the SIGINT/SIGTERM traps now stay installed until the
+  end of `run` (after the terminal is restored) instead of being reset when
+  shutdown starts; a second signal during shutdown is caught and dropped.
+  `TestHandleSignalsCatchesSecondSignalDuringShutdown` → `spec/tea_spec.cr`
+  (send a real SIGINT, wait for `running?` to drop, send a second one; the
+  process surviving is the assertion, as upstream)
 - [ ] `bc55190` (#1876) — synchronise cancelled input cleanup
 - [ ] `9c65983` (#1879) — return write errors from `Program.Run`
 - [ ] `b681f23` (#1741) — flush the queued view before `insertAbove`

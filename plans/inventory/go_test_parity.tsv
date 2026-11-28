@@ -83,7 +83,7 @@ shutdown_input_test.go::test::TestShutdownClosesInputOnce	missing	-	v2.2.0 shutd
 shutdown_input_test.go::test::TestShutdownDefersCloseAfterInputTimeout	missing	-	v2.2.0 shutdown input ownership, see plans/bubbletea-v2.2.0-update.md
 shutdown_input_test.go::test::TestShutdownInputFallbacks	missing	-	v2.2.0 shutdown input ownership, see plans/bubbletea-v2.2.0-update.md
 shutdown_input_test.go::test::TestShutdownWaitsForCancelableInput	missing	-	v2.2.0 shutdown input ownership, see plans/bubbletea-v2.2.0-update.md
-signals_test.go::test::TestHandleSignalsCatchesSecondSignalDuringShutdown	missing	-	v2.2.0 signal subscription through shutdown, see plans/bubbletea-v2.2.0-update.md
+signals_test.go::test::TestHandleSignalsCatchesSecondSignalDuringShutdown	ported	spec/tea_spec.cr	"v2.2.0 SIGINT trap stays installed until Run returns; surviving the second signal is the assertion"
 tea_test.go::test::TestTeaRendererFlushPanic	ported	spec/tea_spec.cr	"v2.2.0 renderer exception in the ticker fiber restores the terminal; port wraps the panic in ProgramKilledError"
 tea_test.go::test::TestTeaRunReturnsPrintWriteError	missing	-	v2.2.0 Run write errors and renderer panics, see plans/bubbletea-v2.2.0-update.md
 tea_test.go::test::TestTeaRunReturnsWriteError	missing	-	v2.2.0 Run write errors and renderer panics, see plans/bubbletea-v2.2.0-update.md
