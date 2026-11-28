@@ -78,11 +78,11 @@ cursed_renderer_test.go::test::TestCursedRenderer_viewColorChanges	ported	spec/c
 programresume_test.go::test::TestCursedRenderer_programResume	missing	-	v2.2.0 Program Resume Protocol (OSC 7577), see plans/bubbletea-v2.2.0-update.md
 programresume_test.go::test::TestCursedRenderer_programResumeWithoutToken	missing	-	v2.2.0 Program Resume Protocol (OSC 7577), see plans/bubbletea-v2.2.0-update.md
 programresume_test.go::test::TestExecProcessProgramResumeToken	missing	-	v2.2.0 Program Resume Protocol (OSC 7577), see plans/bubbletea-v2.2.0-update.md
-shutdown_input_test.go::test::TestProgramCanceledInput	missing	-	v2.2.0 shutdown input ownership, see plans/bubbletea-v2.2.0-update.md
-shutdown_input_test.go::test::TestShutdownClosesInputOnce	missing	-	v2.2.0 shutdown input ownership, see plans/bubbletea-v2.2.0-update.md
-shutdown_input_test.go::test::TestShutdownDefersCloseAfterInputTimeout	missing	-	v2.2.0 shutdown input ownership, see plans/bubbletea-v2.2.0-update.md
-shutdown_input_test.go::test::TestShutdownInputFallbacks	missing	-	v2.2.0 shutdown input ownership, see plans/bubbletea-v2.2.0-update.md
-shutdown_input_test.go::test::TestShutdownWaitsForCancelableInput	missing	-	v2.2.0 shutdown input ownership, see plans/bubbletea-v2.2.0-update.md
+shutdown_input_test.go::test::TestProgramCanceledInput	ported	spec/tty_spec.cr	"v2.2.0 real pipe + cancel reader; Kill and external cancel interrupt the read and leave the borrowed input open (no context.Canceled cause in Crystal)"
+shutdown_input_test.go::test::TestShutdownClosesInputOnce	skipped	-	Go-only white-box test over unexported cancelReader/readLoopDone; shutdown_input nils the field before closing, so a later run cannot close the same reader twice
+shutdown_input_test.go::test::TestShutdownDefersCloseAfterInputTimeout	skipped	-	Go-only white-box test over unexported cancelReader/readLoopDone with testing/synctest; shutdown_input defers the close to a fiber until the loop exits, which a spec cannot observe without those fields
+shutdown_input_test.go::test::TestShutdownInputFallbacks	skipped	-	Go-only white-box test over unexported cancelReader/readLoopDone; the fallbacks are the `return unless reader` and `reader.cancel` branches of shutdown_input
+shutdown_input_test.go::test::TestShutdownWaitsForCancelableInput	skipped	-	Go-only white-box test over unexported cancelReader/readLoopDone with testing/synctest; the port keeps them private and shutdown_input implements the bounded wait, exercised end-to-end by TestProgramCanceledInput
 signals_test.go::test::TestHandleSignalsCatchesSecondSignalDuringShutdown	ported	spec/tea_spec.cr	"v2.2.0 SIGINT trap stays installed until Run returns; surviving the second signal is the assertion"
 tea_test.go::test::TestTeaRendererFlushPanic	ported	spec/tea_spec.cr	"v2.2.0 renderer exception in the ticker fiber restores the terminal; port wraps the panic in ProgramKilledError"
 tea_test.go::test::TestTeaRunReturnsPrintWriteError	missing	-	v2.2.0 Run write errors and renderer panics, see plans/bubbletea-v2.2.0-update.md

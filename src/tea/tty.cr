@@ -3,6 +3,11 @@
 # Provides terminal initialization, raw mode, and TTY operations
 
 module Tea
+  # INPUT_READ_LOOP_TIMEOUT bounds how long shutdown waits for a cancelled
+  # input loop before leaving the reader's cleanup to the loop itself (Go's
+  # inputReadLoopTimeout).
+  INPUT_READ_LOOP_TIMEOUT = 500.milliseconds
+
   # SuspendMsg signals the program should suspend (Ctrl+Z)
   struct SuspendMsg
     include Msg
@@ -122,16 +127,8 @@ module Tea
         @reader_stop = nil
       end
 
-      @cancel_reader.try(&.cancel)
-      wait_for_read_loop
-      begin
-        @cancel_reader.try(&.close)
-      rescue ex
-        return ex
-      ensure
-        @cancel_reader = nil
-        @input_scanner = nil
-      end
+      shutdown_input
+      @input_scanner = nil
 
       begin
         @console.try(&.restore)
@@ -140,6 +137,41 @@ module Tea
       end
 
       nil
+    end
+
+    # shutdown_input cancels input before closing the reader's resources. It
+    # keeps the bounded wait for slow readers, but retains ownership of a reader
+    # that is still in use until its input loop has actually finished.
+    private def shutdown_input
+      reader = @cancel_reader
+      return unless reader
+
+      # The reader is closed below, or later once its input loop finishes.
+      # Forget it so that a later run doesn't close it again: closing it closes
+      # raw file descriptors, and closing one twice can close an unrelated file
+      # that has since reused the number.
+      @cancel_reader = nil
+
+      if reader.cancel && (done = @read_loop_done)
+        finished = false
+        select
+        when done.receive?
+          finished = true
+        when timeout(INPUT_READ_LOOP_TIMEOUT)
+        end
+
+        unless finished
+          # The loop is still using the reader: keep ownership until it exits
+          # rather than closing the reader from under it.
+          spawn do
+            done.receive?
+            reader.close rescue nil
+          end
+          return
+        end
+      end
+
+      reader.close rescue nil
     end
 
     # (Re)start input reading
@@ -186,38 +218,41 @@ module Tea
       @read_loop_done = Channel(Nil).new(1)
       @reader_stop = Channel(Nil).new(1)
 
-      # Start read loop in background
-      spawn { read_loop }
+      # Start read loop in background, passing the state it needs as arguments:
+      # the loop can outlive shutdown, see #shutdown_input.
+      done = @read_loop_done.as(Channel(Nil))
+      scanner = @input_scanner
+      errs = @errs
+      spawn { read_loop(done, scanner, errs) }
 
       nil
     end
 
     # Read loop for input events
-    private def read_loop
-      done = @read_loop_done
-      return unless done
-
-      begin
-        if scanner = @input_scanner
-          stream_input_events(scanner)
-        end
-      rescue ex
-        debug_input("tea: read_loop error #{ex.class}: #{ex.message}")
-        report_read_loop_error(ex)
-      ensure
-        debug_input("tea: read_loop end")
-        # Close rather than send, so every later check sees the loop exited.
-        done.close rescue nil
+    #
+    # It takes the per-run state it uses as arguments rather than reading it
+    # from the instance: the loop can outlive #shutdown (see #shutdown_input) and
+    # must not race with a later run replacing those fields.
+    private def read_loop(done : Channel(Nil), scanner : Ultraviolet::TerminalReader?, errs : Channel(Exception))
+      if scanner
+        stream_input_events(scanner, errs)
       end
+    rescue ex
+      debug_input("tea: read_loop error #{ex.class}: #{ex.message}")
+      report_read_loop_error(ex, errs)
+    ensure
+      debug_input("tea: read_loop end")
+      # Close rather than send, so every later check sees the loop exited.
+      done.close rescue nil
     end
 
     # Forward terminal events to the program until it stops.
-    private def stream_input_events(scanner : Ultraviolet::TerminalReader)
+    private def stream_input_events(scanner : Ultraviolet::TerminalReader, errs : Channel(Exception))
       eventc = Channel(Ultraviolet::Event).new
       stop = @reader_stop
       debug_input("tea: read_loop start")
 
-      spawn { stream_events(scanner, eventc, stop) }
+      spawn { stream_events(scanner, eventc, stop, errs) }
 
       while @running
         event = eventc.receive?
@@ -230,19 +265,20 @@ module Tea
     # Pump events from the terminal reader into the event channel.
     private def stream_events(scanner : Ultraviolet::TerminalReader,
                               eventc : Channel(Ultraviolet::Event),
-                              stop : Channel(Nil)?)
+                              stop : Channel(Nil)?,
+                              errs : Channel(Exception))
       scanner.stream_events(eventc, stop)
     rescue ex
       debug_input("tea: stream_events error #{ex.class}: #{ex.message}")
-      report_read_loop_error(ex)
+      report_read_loop_error(ex, errs)
     ensure
       debug_input("tea: stream_events finished")
       eventc.close
     end
 
-    private def report_read_loop_error(ex : Exception)
+    private def report_read_loop_error(ex : Exception, errs : Channel(Exception))
       if @running && !@shutdown_done
-        @errs.send(ex) rescue nil
+        errs.send(ex) rescue nil
       end
     end
 
@@ -256,7 +292,7 @@ module Tea
         select
         when done.receive?
           # Loop finished (the channel is closed once the loop exits)
-        when timeout(500.milliseconds)
+        when timeout(INPUT_READ_LOOP_TIMEOUT)
           # Timeout - loop may be hanging
         end
       end

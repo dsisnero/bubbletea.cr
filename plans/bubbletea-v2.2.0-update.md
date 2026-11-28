@@ -34,7 +34,18 @@ the v2.1.2 tree.
   `TestHandleSignalsCatchesSecondSignalDuringShutdown` → `spec/tea_spec.cr`
   (send a real SIGINT, wait for `running?` to drop, send a second one; the
   process surviving is the assertion, as upstream)
-- [ ] `bc55190` (#1876) — synchronise cancelled input cleanup
+- [x] `bc55190` (#1876) — `shutdown_input` owns the cancel reader: forget it
+  before closing (so a later run cannot close it twice), wait a bounded 500 ms
+  for the read loop, and defer the close to a fiber while the loop still uses
+  it. `read_loop` now takes its per-run state (`done`, `scanner`, `errs`) as
+  arguments so a loop that outlives shutdown cannot race a later run.
+  `TestProgramCanceledInput` → `spec/tty_spec.cr`. The four `shutdown_input_test.go`
+  white-box tests (`TestShutdownWaitsForCancelableInput`,
+  `TestShutdownDefersCloseAfterInputTimeout`, `TestShutdownClosesInputOnce`,
+  `TestShutdownInputFallbacks`) are `skipped`: they drive Go's unexported
+  `cancelReader`/`readLoopDone` fields with `testing/synctest`, and the port
+  keeps those fields private, so the invariants live in `shutdown_input` and are
+  exercised end to end by the canceled-input spec.
 - [ ] `9c65983` (#1879) — return write errors from `Program.Run`
 - [ ] `b681f23` (#1741) — flush the queued view before `insertAbove`
 - [ ] `585149e` (#1894) — drain terminal query replies before release

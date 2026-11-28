@@ -1016,9 +1016,8 @@ module Tea
       return unless should_shutdown
 
       @running = false
-      @cancel_reader.try(&.cancel)
+      shutdown_input
       @cmds.close rescue nil
-      wait_for_read_loop unless kill
       stop_renderer(kill)
       restore_terminal_state rescue nil
       @finished.close rescue nil

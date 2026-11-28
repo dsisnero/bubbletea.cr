@@ -236,4 +236,55 @@ describe "non-tty dimensions" do
       writer.close rescue nil
     end
   end
+
+  # Port of Go test TestProgramCanceledInput (upstream bc55190, v2.2.0): a real
+  # pipe exercises the native cancel reader rather than the no-op fallback.
+  # Stopping the program — with Kill or an external context cancel — must
+  # interrupt the blocked read and must not close the borrowed input.
+  #
+  # Divergence: Go joins context.Canceled into the returned error; Crystal's
+  # ExecutionContext carries no error value, so the port returns
+  # ProgramKilledError for both paths.
+  it "cancels a blocked read and leaves the borrowed input open" do
+    {"context", "kill"}.each do |name|
+      kill = name == "kill"
+      reader, writer = IO.pipe
+      begin
+        context = Tea::ExecutionContext.new
+        model = ReadyModel.new
+        program = Tea.new_program(
+          model,
+          Tea.with_context(context),
+          Tea.with_input(reader),
+          Tea.with_output(IO::Memory.new),
+          Tea.with_window_size(80, 24),
+          Tea.without_signals,
+        )
+
+        result = Channel(Exception?).new(1)
+        spawn { result.send(program.run[1]) }
+
+        select
+        when model.ready.receive
+        when timeout(5.seconds)
+          fail "event loop did not start (#{name})"
+        end
+
+        kill ? program.kill : context.cancel
+
+        run_err = select
+        when err = result.receive
+          err
+        when timeout(5.seconds)
+          fail "program did not stop (#{name})"
+        end
+
+        run_err.should be_a(Tea::ProgramKilledError), name
+        reader.closed?.should be_false, "#{name}: the borrowed input was closed"
+      ensure
+        reader.close rescue nil
+        writer.close rescue nil
+      end
+    end
+  end
 end
