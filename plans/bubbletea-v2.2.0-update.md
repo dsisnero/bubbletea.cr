@@ -72,11 +72,11 @@ the new `insertAbove` ordering made timing-dependent (see **Goldens** below).
   `release_terminal` drain, and the latter delivers what it read back to the
   program. Constants `QUERY_DRAIN_TIMEOUT` (500 ms) and `QUERY_REPLY_WINDOW`
   (1 s).
-  Divergences: ultraviolet's `Event` union cannot deliver the DA1 answer (see
-  [shards_issues/ultraviolet.2.md](../shards_issues/ultraviolet.2.md)), so the
-  DA1 reply is matched in the raw bytes and the earlier replies are parsed from
-  that buffer; and the drain relies on its timeout instead of the program
-  context, because `ExecutionContext` carries one cancel listener.
+  Divergence: the drain relies on its timeout instead of the program context,
+  because `ExecutionContext` carries one cancel listener. (ultraviolet
+  `v1.1.11` also could not deliver the DA1 answer, so an earlier revision matched
+  it in the raw bytes; `v1.1.12` fixed that and the workaround is gone — see
+  [shards_issues/ultraviolet.2.fixed.md](../shards_issues/ultraviolet.2.fixed.md).)
   All six `tty_drain_test.go` tests → `spec/tty_spec.cr` and
   `spec/cursed_renderer_spec.cr`.
 - [x] `b78ae0e` (#1905) — `ansi` bump: the local pin is `e1d4aff`, which

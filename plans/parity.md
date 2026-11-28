@@ -37,7 +37,7 @@ has a parity spec and a Go golden, `glamour` excepted (it needs a shard); the
 library suite is **214 examples**, and the submodule suite is **89 examples, 0
 failures, 4 pending**.
 
-- Dependencies: `ultraviolet` **1.1.11**, `ansi` **`e1d4aff`** (it carries the
+- Dependencies: `ultraviolet` **1.1.12**, `ansi` **`e1d4aff`** (it carries the
   Program Resume Protocol, OSC 7577; 1.1.9 moved the grapheme splitter into
   `ansi`, so both of Go's segmentation modes go through
   `Ansi::Grapheme.cluster_end`), `bubbles` **v2.2.2** (tag) and `vendor/bubbles`
@@ -61,10 +61,6 @@ then tag the release.
    their goldens from the v2.2.0 pin.
 2. **Release `v2.2.0`** — `shard.yml`, `Bubbletea::VERSION`, changelog, tag, the
    verification pass from [docs/resuming.md](resuming.md).
-3. **`shards_issues/ultraviolet.2.md`** — ultraviolet `main` (`4ef23e0`) fixes
-   the DA1/DA2 scanner, but no tag carries it yet; when one does, `make update`,
-   drop the raw-byte workaround in `drain_query_replies`, and rename the file to
-   `.fixed.md`.
 
 **Optional coverage (after the release):**
 
@@ -197,16 +193,13 @@ to `<shard>.<n>.fixed.md` so the directory shows at a glance what is still open.
   highlights were dropped or misplaced (the port advanced a `String` by
   characters where Go advances bytes). It is now `remaining.byte_slice(...)`, and
   `spec/pager_parity_spec.cr` is back to `it` and green (1795-byte golden).
-- **`shards_issues/ultraviolet.2.md` — fixed on `main`, waiting for a tag.**
-  ultraviolet `main` at `4ef23e0` delivers DA1/DA2 replies as single events
-  (`event.is_a?(MultiEvent)`), but the newest tag is `v1.1.11`, which predates
-  it, and a `commit:`/`branch:` pin cannot satisfy `lipgloss`'s `ultraviolet
-  (*)` (see [ultraviolet.1](ultraviolet.1.md)). ultraviolet's `EventSingle`
-  includes `Array(Int32)` for Device Attributes replies, but `EventScanner`
-  treats every `Array` as a batch and casts it to `Array(EventSingle)`, so a
-  DA1/DA2 answer raises `TypeCastError` and the stream dies. `bubbletea.cr`
-  works around it in `drain_query_replies` (match `CSI ? params c` in the raw
-  bytes); the workaround goes away once the shard is fixed.
+- **`shards_issues/ultraviolet.2.fixed.md` — FIXED in ultraviolet `v1.1.12`.**
+  `EventSingle` includes `Array(Int32)` for Device Attributes replies, but
+  `EventScanner` treated every `Array` as a batch and cast it to
+  `Array(EventSingle)`, so a DA1/DA2 answer raised `TypeCastError` and the stream
+  died. `v1.1.12` tests `event.is_a?(MultiEvent)` instead, and the port's
+  raw-byte workaround in `drain_query_replies` is gone. See
+  [the write-up](ultraviolet.2.fixed.md).
 - **`shards_issues/lipgloss.1.md`** — `Style#render` converts indexed colours to
   RGB under the `TrueColor` profile, so `Color("240")` renders `38;2;88;88;88`
   where Go renders `38;5;240`. Invisible under `NoTTY` captures; it changes bytes
@@ -291,7 +284,7 @@ views`), and `textinputs` is green.
   (example programs live in the submodule); source 337 `mapped` / 240 `skipped`;
   tests 81 `ported` / 3 `partial` / 8 `skipped`, no `missing` rows
 - Pins: `vendor/bubbletea` `v2.2.0` (`f510168`, previous `v2.1.2` `38ddf5f`),
-  `vendor/bubbles` `v2.2.2`, `ultraviolet` `1.1.11`, `ansi` `e1d4aff` (local
+  `vendor/bubbles` `v2.2.2`, `ultraviolet` `1.1.12`, `ansi` `e1d4aff` (local
   lockfile; it carries OSC 7577). The port implements v2.2.0; the release is
   pending (see the [v2.2.0 update plan](bubbletea-v2.2.0-update.md))
 - Fixtures: `spec/parity/v2_control_sequences_spec.cr` is re-derived from Go and

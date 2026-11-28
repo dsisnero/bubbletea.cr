@@ -306,21 +306,13 @@ module Tea
     # every earlier reply has been read. Nothing is drained when the last query
     # was sent long enough ago for its reply to have been read already.
     #
-    # Divergences:
-    # - ultraviolet's `Event` union has no `PrimaryDeviceAttributesEvent` (the
-    #   scanner produces `Array(Int32)` and the channel cast raises), so the DA1
-    #   answer is matched in the raw bytes and the replies before it are then
-    #   parsed by a reader over that buffer. See shards_issues/ultraviolet.2.md.
-    # - Go cancels the drain through the program context; this port relies on
-    #   the bounded timeout, because ExecutionContext carries one cancel
-    #   listener and the program already owns it.
+    # Divergence: Go cancels the drain through the program context; this port
+    # relies on the bounded timeout instead, because ExecutionContext carries a
+    # single cancel listener and the program already owns it.
     def drain_query_replies(ctx : ExecutionContext?) : Array(Msg)
-      last = take_last_query
-      return [] of Msg unless last
-      return [] of Msg if Time.utc - last > QUERY_REPLY_WINDOW
-      return [] of Msg if ctx.try(&.cancelled?)
+      return [] of Msg unless query_replies_pending?(ctx)
       input = @input
-      return [] of Msg if @tty_input.nil? || @tty_output.nil? || input.nil?
+      return [] of Msg unless input
 
       # Make sure the pending queries themselves have been written, followed by
       # the DA1 request that marks the end of their replies.
@@ -330,20 +322,27 @@ module Tea
         return [] of Msg
       end
 
-      replies = read_until_da1(input)
-      # Everything before the DA1 answer is a reply to one of our queries.
-      return [] of Msg if replies.empty?
-
-      parse_events(replies)
+      stream_query_replies(input)
     end
 
-    # read_until_da1 reads from +input+ until the terminal answers the DA1
-    # request, the drain times out, or reading fails. It returns the bytes that
-    # arrived before the DA1 answer.
-    private def read_until_da1(input : IO) : Bytes
+    # query_replies_pending? reports whether a query is recent enough for its
+    # reply to still be in flight, and whether there is a terminal to read it
+    # from.
+    private def query_replies_pending?(ctx : ExecutionContext?) : Bool
+      last = take_last_query
+      return false unless last
+      return false if Time.utc - last > QUERY_REPLY_WINDOW
+      return false if ctx.try(&.cancelled?)
+
+      !@tty_input.nil? && !@tty_output.nil? && !@input.nil?
+    end
+
+    # stream_query_replies reads input until the terminal answers the DA1
+    # request, the drain times out, or reading fails, and returns the replies
+    # that arrived before the answer.
+    private def stream_query_replies(input : IO) : Array(Msg)
       reader = Ultraviolet::CancelReader.new(input)
       finished = Channel(Nil).new(1)
-      buffer = IO::Memory.new
       begin
         spawn do
           select
@@ -353,69 +352,44 @@ module Tea
           end
         end
 
-        chunk = Bytes.new(256)
-        loop do
-          count = begin
-            reader.read(chunk)
-          rescue Ultraviolet::CancelError
-            break
-          end
-          break if count <= 0
+        driver = Ultraviolet::TerminalReader.new(reader, @env.getenv("TERM"))
+        driver.logger = @logger
 
-          buffer.write(chunk[0, count])
-          break if da1_reply_start(buffer.to_slice)
+        eventc = Channel(Ultraviolet::Event).new
+        done = Channel(Nil).new(1)
+        spawn do
+          driver.stream_events(eventc, nil)
+        rescue
+          # A cancelled or closed reader ends the stream.
+        ensure
+          done.send(nil) rescue nil
         end
-      rescue IO::Error
-        # A closed or failed reader ends the drain with what has arrived.
+
+        collect_query_replies(eventc, done, reader)
       ensure
         finished.send(nil) rescue nil
         reader.close rescue nil
       end
-
-      data = buffer.to_slice
-      if start = da1_reply_start(data)
-        data[0, start]
-      else
-        data
-      end
     end
 
-    # da1_reply_start returns the offset of the Primary Device Attributes reply
-    # (`CSI ? params c`) in +bytes+, or nil while it has not arrived in full.
-    private def da1_reply_start(bytes : Bytes) : Int32?
-      text = String.new(bytes)
-      search = 0
-      while start = text.index("\e[?", search)
-        index = start + 3
-        while index < text.size && (text[index].ascii_number? || text[index] == ';')
-          index += 1
-        end
-        return start if index < text.size && text[index] == 'c' && index > start + 3
-
-        search = start + 1
-      end
-      nil
-    end
-
-    # parse_events turns the bytes of terminal replies into program messages.
-    private def parse_events(bytes : Bytes) : Array(Msg)
-      driver = Ultraviolet::TerminalReader.new(IO::Memory.new(bytes), @env.getenv("TERM"))
-      driver.logger = @logger
-
-      eventc = Channel(Ultraviolet::Event).new
-      spawn do
-        driver.stream_events(eventc, nil)
-      rescue
-        # A malformed reply ends what can be parsed.
-      ensure
-        eventc.close rescue nil
-      end
-
+    # collect_query_replies gathers replies until the DA1 answer arrives, which
+    # marks the end of everything sent before it.
+    private def collect_query_replies(eventc : Channel(Ultraviolet::Event),
+                                      done : Channel(Nil),
+                                      reader : Ultraviolet::CancelReader) : Array(Msg)
       events = [] of Msg
-      while event = eventc.receive?
-        events << translate_input_event(event)
+      loop do
+        select
+        when event = eventc.receive
+          if event.is_a?(Ultraviolet::PrimaryDeviceAttributesEvent)
+            reader.cancel
+            next
+          end
+          events << translate_input_event(event)
+        when done.receive
+          return events
+        end
       end
-      events
     end
 
     # Wait for read loop to finish

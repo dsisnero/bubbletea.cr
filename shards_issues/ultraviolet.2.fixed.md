@@ -3,11 +3,11 @@
 | | |
 | --- | --- |
 | **Shard** | `dsisnero/ultraviolet` (Crystal port of `charmbracelet/ultraviolet`) |
-| **Tested at** | `v1.1.11` (`shard.lock`, root and submodule) |
+| **Tested at** | `v1.1.11` (bug), fixed in **`v1.1.12`** (`shard.lock`, root and submodule) |
 | **Upstream pin** | `vendor/bubbletea` **v2.2.0** (`f510168`) builds against `charmbracelet/ultraviolet` `6b8d4baf91b4` |
 | **Severity** | High — a terminal that answers a Device Attributes request makes the input loop raise instead of delivering the event |
-| **Status** | **Fixed on `main` (`4ef23e0`), untagged** — the latest tag is `v1.1.11`, which predates the fix; the port keeps its workaround until a release carries it |
-| **Blocker for** | `bubbletea.cr` v2.2.0 `drainQueryReplies` (`585149e`); the port ships a raw-byte workaround, see *Downstream impact* |
+| **Status** | **Fixed** in `v1.1.12` (`event.is_a?(MultiEvent)`); the port's raw-byte workaround is gone |
+| **Blocker for** | nothing — `bubbletea.cr` v2.2.0 `drainQueryReplies` (`585149e`) now uses the event stream, see *Downstream impact* |
 
 ## Summary
 
@@ -109,18 +109,19 @@ events produces a batch.
   ambiguous: a batch of events (`Array(EventSingle)`) and a DA reply
   (`Array(Int32)`) are both `Array`.
 
-## Fix landed (untagged)
+## Fix (v1.1.12)
 
-`main` at `4ef23e0` — *fix(scanner): deliver DA1/DA2 replies as single events* —
-takes exactly the approach below: `event.cr` keeps
+`4ef23e0` — *fix(scanner): deliver DA1/DA2 replies as single events* — takes
+exactly the approach below: `event.cr` keeps
 `alias MultiEvent = Array(EventSingle)` (already present in `v1.1.11`), and
-`event_scanner.cr:114` now tests `event.is_a?(MultiEvent)` instead of
-`event.is_a?(Array)`, so a DA reply is delivered as one event.
+`event_scanner.cr` now tests `event.is_a?(MultiEvent)` instead of
+`event.is_a?(Array)`, so a DA reply is delivered as one event. It shipped in
+**`v1.1.12`**, so `shards update ultraviolet` consumes it.
 
-Consuming it needs a tag. As of 2026-11-28 the newest tag is `v1.1.11`, and a
-git-ref pin cannot fill the gap: `commit:`/`branch:` in `shard.yml` fails to
-resolve against `lipgloss`'s `ultraviolet (*)` requirement (the same packaging
-blocker recorded in [ultraviolet.1](ultraviolet.1.md)):
+For the record, an intermediate pin was not possible: with only `v1.1.11`
+tagged, `commit:`/`branch:` in `shard.yml` failed to resolve against
+`lipgloss`'s `ultraviolet (*)` requirement (the packaging blocker recorded in
+[ultraviolet.1](ultraviolet.1.md)):
 
 ```
 - `ultraviolet (commit 4ef23e0)` required by `shard.yml`
@@ -128,9 +129,8 @@ blocker recorded in [ultraviolet.1](ultraviolet.1.md)):
 - `ultraviolet (*)` required by `lipgloss 2.1.1`
 ```
 
-A `shard.override.yml` does resolve locally (the lock then reads
-`1.1.11+git.commit.4ef23e0`), so the fix is verifiable before it is released,
-but that file is a local escape hatch, not a packaging answer.
+A `shard.override.yml` did resolve locally (the lock then read
+`1.1.11+git.commit.4ef23e0`), which is how the fix was verified before release.
 
 ## Suggested fix
 
@@ -156,26 +156,23 @@ case so the batch path stays covered. `TertiaryDeviceAttributesEvent` is a
 
 `bubbletea.cr` — the v2.2.0 query drain (`585149e`): the program sends a DA1
 request and reads until the terminal answers it, so replies to earlier queries
-do not end up in the shell (issue #1590). It cannot use `StreamEvents` for that
-today, because the DA1 answer kills the stream. The port works around it in
-`src/tea/tty.cr` (`read_until_da1`): it matches `CSI ? params c` in the raw bytes
-and then parses everything before that answer through a reader over a buffer.
-Delete that workaround once the scanner fix ships.
+do not end up in the shell (issue #1590). While `v1.1.11` was the pin it could
+not use `StreamEvents` for that (the DA1 answer killed the stream), so it matched
+`CSI ? params c` in the raw bytes; on `v1.1.12` the workaround is gone and
+`src/tea/tty.cr` streams events and stops at
+`Ultraviolet::PrimaryDeviceAttributesEvent`, mirroring Go.
 
 Before the drain existed, the crash was latent: nothing in the port sent
 `RequestPrimaryDeviceAttributes`, so a DA reply could only arrive from a terminal
 answering a probe it never made. Any *other* consumer of `uv` that probes device
-attributes hits it immediately.
+attributes hit it immediately.
 
 ## Verification after the fix
 
 1. The reproduction above delivers `PrimaryDeviceAttributesEvent([62, 22])`
    instead of raising.
-0. Once a release carries `4ef23e0`: `make update`, delete
-   `read_until_da1`/`da1_reply_start` from `src/tea/tty.cr` and stream the
-   replies like Go (`TerminalReader#stream_events`, stop on
-   `PrimaryDeviceAttributesEvent`), drop the `shards_issues` entry from
-   `plans/parity.md`, and rename this file to `ultraviolet.2.fixed.md`.
+0. Done: `make update` took `v1.1.12`, `read_until_da1`/`da1_reply_start` are
+   gone, and this file is renamed `ultraviolet.2.fixed.md`.
 2. `bubbletea.cr`'s `spec/tty_spec.cr` drain specs still pass, with
    `read_until_da1`/`da1_reply_start` removed in favour of the event stream.
 3. No regression in the mode-report path (`\e[?2026;2$y`) or in batched events
