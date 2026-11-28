@@ -20,7 +20,7 @@ inventory_dir: "plans/inventory/"
 
 ## Where we are
 
-**Pin: `v2.2.0` (`f510168`), bumped, ported and released 2026-11-28.** All eight
+**Pin: `v2.2.0` (`f510168`), bumped, ported, released and tagged 2026-11-28.** All eight
 functional commits of the release are ported, the 24 new upstream tests are in
 the suite, and `examples/program-resume` has a Crystal port, a spec and a golden.
 The submodule, the ledgers, the port and the shard are all `v2.2.0`, tagged

@@ -4,6 +4,65 @@ All notable user-facing changes to this project will be documented in this file.
 
 Changes are grouped by release date and category. Only user-facing changes are included — internal refactors, test updates, and CI changes are omitted.
 
+## [2.2.0] — 2026-11-28 — Upstream parity (v2.2.0)
+
+Upstream Go bubbletea v2.1.2 → v2.2.0. One feature and a set of robustness
+fixes; only two exported declarations were added (`ProgramResume` and
+`View#program_resume`).
+
+### Added
+
+- **Program Resume Protocol (OSC 7577).** `View#program_resume` tells the
+  terminal how to bring the program back after the terminal restarts, including
+  the state to resume from. `Tea::ProgramResume` (from `ansi`) carries the
+  command and working directory; a terminal that supports the protocol sets
+  `OSC7577_TOKEN`, and nothing is reported without it. The record is updated
+  when it changes, cleared with `nil` (or when the command cannot be reported),
+  kept when the program exits, and reported again after a suspend or `exec`.
+  While it is set, commands started with `ExecProcess` lose the token so they
+  cannot take the program's place. New example: `examples/program-resume`.
+
+### Changed
+
+- `Program#run` returns the first error writing to the output (terminal writes,
+  frame flushes, printed lines, the final flush/close) instead of losing it; the
+  queued bytes are kept so nothing is silently dropped
+- Lines printed above the view are drawn after the view the program just
+  returned, so they land above what is on screen, and a view that leaves the
+  alternate screen leaves it first; a view that enters it is still drawn after
+  the lines
+- Replies to terminal queries are read before the terminal is handed back, so a
+  shell or an `exec`ed process does not receive them as typed input
+- Cancelled input is cleaned up by the program: the reader is closed once, only
+  after its loop has finished (bounded at 500 ms), and the loop no longer reads
+  per-run state from the program
+- SIGINT and SIGTERM stay subscribed until `run` returns, after the terminal is
+  restored, so a second signal during shutdown is caught instead of killing the
+  process before the terminal is restored
+- Foreground, background and cursor colors are compared by value, so the same
+  color never redraws the view and a reset still resets it
+
+### Fixed
+
+- An exception raised by the renderer inside the frame ticker is recovered:
+  the terminal is restored and `run` returns the panic instead of the process
+  dying
+- `Bubbletea::VERSION` reports `2.2.0`
+
+### Notes
+
+- Dependencies: `ansi` must carry OSC 7577 (latest `main`, `e1d4aff`) and
+  `ultraviolet` `1.1.12` for Device Attributes replies; the registry has no
+  tagged `ansi` release, so consumers resolve it from `main`.
+- Divergences: the cancel-reader white-box tests and the uncomparable-color test
+  are Go-internal and stay out of the spec suite; a canceled input returns
+  `ProgramKilledError` without Go's joined `context.Canceled`, because
+  `ExecutionContext` carries no error value.
+- Example captures whose frames raced the ticker were re-paced (one event per
+  phase, 150 ms apart) so the golden set regenerates reproducibly from the
+  v2.2.0 pin. `textarea`, `space` and `query_term` keep their documented
+  exceptions.
+
 ## [2.1.2] — 2026-11-28 — Upstream parity (v2.1.2)
 
 Upstream Go bubbletea v2.1.0 → v2.1.2. A behaviour release: no exported API was
