@@ -6,7 +6,10 @@ back to a known-good state.
 ## 1. Read where we are
 
 - `plans/parity.md` — start at the **Where we are** block. It names the current
-  focus, the ordered "Next up" list, per-area chunk status, the last commit, and
+  focus, the ordered "Next up" list, per-area chunk status, the gates and links
+  to the detail pages ([captures](../plans/captures.md),
+  [roadmap](../plans/roadmap.md),
+  [last known state](../plans/last-known-state.md)), and
   the current gate results. Do not re-derive state from git history.
 - `plans/inventory/go_port_inventory.tsv` — the per-symbol ledger (status +
   `crystal_refs`), keyed to the baseline in its leading `# baseline=` comment.
