@@ -4,7 +4,7 @@ All notable user-facing changes to this project will be documented in this file.
 
 Changes are grouped by release date and category. Only user-facing changes are included — internal refactors, test updates, and CI changes are omitted.
 
-## [2.1.2] — 2026-11-25 — Upstream parity (v2.1.2)
+## [2.1.2] — 2026-11-28 — Upstream parity (v2.1.2)
 
 Upstream Go bubbletea v2.1.0 → v2.1.2. A behaviour release: no exported API was
 added or removed.
