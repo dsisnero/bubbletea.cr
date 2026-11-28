@@ -211,7 +211,7 @@ Watch in real time with `tail -f debug.log` in another terminal.
 | [Porting Parity](docs/porting-parity.md) | Upstream source tracking and parity verification |
 | [Upgrade Guide v2](docs/upgrade_guide_v2.md) | Migration from v1 to v2 (Crystal-specific) |
 | [Parity Plan](plans/parity.md) | Current baseline, where we are, and what is next |
-| [Upstream Update Plans](plans/) | Per-release porting plans; current: [`v2.1.2`](plans/bubbletea-v2.1.2-update.md) |
+| [Upstream Update Plans](plans/) | Per-release porting plans; current pin: [`v2.2.0`](plans/bubbletea-v2.2.0-update.md) (ported baseline: [`v2.1.2`](plans/bubbletea-v2.1.2-update.md)) |
 
 ## Libraries used with this port
 
@@ -239,10 +239,12 @@ See [Development Guide](docs/development.md) for full setup.
 
 ## Upstream Parity
 
-This port tracks upstream `github.com/charmbracelet/bubbletea` at **v2.1.2**
-(revision `38ddf5f`; previous baseline `v2.1.0` `f9df43c`), and the port itself
-implements that baseline — [plans/bubbletea-v2.1.2-update.md](plans/bubbletea-v2.1.2-update.md)
-records what the upgrade covered. See [Porting Parity](docs/porting-parity.md)
+This port tracks upstream `github.com/charmbracelet/bubbletea` at **v2.2.0**
+(revision `f510168`; previous baseline `v2.1.2` `38ddf5f`). The port itself
+implements **v2.1.2** — [plans/bubbletea-v2.2.0-update.md](plans/bubbletea-v2.2.0-update.md)
+records what the bump changed and what is left to port, and
+[plans/bubbletea-v2.1.2-update.md](plans/bubbletea-v2.1.2-update.md) what the
+current implementation covered. See [Porting Parity](docs/porting-parity.md)
 for the current inventory and drift checks.
 
 ## Contributing

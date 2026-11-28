@@ -1,4 +1,4 @@
-# baseline=github.com/charmbracelet/bubbletea@38ddf5f58cfb4d14bfe607bcac5af502ab9ed6d6 (v2.1.2)
+# baseline=github.com/charmbracelet/bubbletea@f510168f189558d57c36ea990c4509c7ba9778f1 (v2.2.0)
 # source_api_id	status	crystal_refs	notes
 clipboard.go::func::ReadClipboard	mapped	src/tea/clipboard.cr	OSC52 clipboard operations
 clipboard.go::func::ReadPrimaryClipboard	mapped	src/tea/clipboard.cr	OSC52 clipboard operations
@@ -573,3 +573,9 @@ tutorials/commands/main.go::method::model.View	skipped	-	Example program; Go gol
 xterm.go::func::RequestTerminalVersion	mapped	src/tea/messages.cr	XTerm query/report messages
 xterm.go::method::TerminalVersionMsg.String	mapped	src/tea/messages.cr	XTerm query/report messages
 xterm.go::struct::TerminalVersionMsg	mapped	src/tea/messages.cr	XTerm query/report messages
+#
+# v2.2.0 backlog — added with the submodule bump; not ported yet (see plans/bubbletea-v2.2.0-update.md)
+examples/program-resume/main.go::method::model.Init	skipped	-	Example program; Go golden parity lives in the bubbletea-examples submodule
+examples/program-resume/main.go::method::model.Update	skipped	-	Example program; Go golden parity lives in the bubbletea-examples submodule
+examples/program-resume/main.go::method::model.View	skipped	-	Example program; Go golden parity lives in the bubbletea-examples submodule
+programresume.go::type::ProgramResume	missing	-	OSC 7577 program resume; blocked on ansi shard support, see plans/bubbletea-v2.2.0-update.md

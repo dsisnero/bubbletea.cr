@@ -63,6 +63,7 @@ upstream drift may be the next feature to fix.
 `plans/parity.md` records both the upstream pin and which baseline the port
 itself implements. When they differ, the release's work is already written up in
 `plans/bubbletea-v<tag>-update.md` (currently
+[`v2.2.0`](../plans/bubbletea-v2.2.0-update.md), the pin, while the port is on
 [`v2.1.2`](../plans/bubbletea-v2.1.2-update.md)): commits to port, their Crystal
 targets, the new upstream tests, and the golden/fixture regeneration order. Start
 there instead of re-reading the upstream diff.

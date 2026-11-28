@@ -1,4 +1,4 @@
-# baseline=github.com/charmbracelet/bubbletea@38ddf5f58cfb4d14bfe607bcac5af502ab9ed6d6 (v2.1.2)
+# baseline=github.com/charmbracelet/bubbletea@f510168f189558d57c36ea990c4509c7ba9778f1 (v2.2.0)
 # source_test_id	status	crystal_refs	notes
 commands_test.go::test::TestBatch	ported	spec/commands_spec.cr	Batch nil/mixed command semantics
 commands_test.go::test::TestEvery	ported	spec/commands_spec.cr	Every delivery
@@ -68,3 +68,29 @@ tea_test.go::test::TestTeaWithFilter	ported	spec/tea_spec.cr	"filters messages"
 tty_linux_test.go::test::TestReleaseRestoreTerminalClosesCancelReader	partial	spec/tty_spec.cr	ultraviolet CancelReader owns no descriptor (it flips O_NONBLOCK on the wrapped IO), so the spec guards descriptor count over the whole release/restore cycle
 tty_test.go::test::TestFallbackDimensions	ported	spec/tty_spec.cr	COLUMNS/LINES and 80x24 fallback
 tty_test.go::test::TestProgramNonTTYDimensions	ported	spec/tty_spec.cr	non-tty output keeps configured size
+#
+# v2.2.0 backlog — added with the submodule bump; not ported yet (see plans/bubbletea-v2.2.0-update.md)
+cursed_renderer_test.go::test::TestCursedRenderer_insertAboveAfterLeavingAltScreen	missing	-	v2.2.0 insertAbove flush and color comparison, see plans/bubbletea-v2.2.0-update.md
+cursed_renderer_test.go::test::TestCursedRenderer_insertAboveBeforeEnteringAltScreen	missing	-	v2.2.0 insertAbove flush and color comparison, see plans/bubbletea-v2.2.0-update.md
+cursed_renderer_test.go::test::TestCursedRenderer_insertAboveFlushesQueuedView	missing	-	v2.2.0 insertAbove flush and color comparison, see plans/bubbletea-v2.2.0-update.md
+cursed_renderer_test.go::test::TestCursedRenderer_uncomparableViewColors	missing	-	v2.2.0 insertAbove flush and color comparison, see plans/bubbletea-v2.2.0-update.md
+cursed_renderer_test.go::test::TestCursedRenderer_viewColorChanges	missing	-	v2.2.0 insertAbove flush and color comparison, see plans/bubbletea-v2.2.0-update.md
+programresume_test.go::test::TestCursedRenderer_programResume	missing	-	v2.2.0 Program Resume Protocol (OSC 7577), see plans/bubbletea-v2.2.0-update.md
+programresume_test.go::test::TestCursedRenderer_programResumeWithoutToken	missing	-	v2.2.0 Program Resume Protocol (OSC 7577), see plans/bubbletea-v2.2.0-update.md
+programresume_test.go::test::TestExecProcessProgramResumeToken	missing	-	v2.2.0 Program Resume Protocol (OSC 7577), see plans/bubbletea-v2.2.0-update.md
+shutdown_input_test.go::test::TestProgramCanceledInput	missing	-	v2.2.0 shutdown input ownership, see plans/bubbletea-v2.2.0-update.md
+shutdown_input_test.go::test::TestShutdownClosesInputOnce	missing	-	v2.2.0 shutdown input ownership, see plans/bubbletea-v2.2.0-update.md
+shutdown_input_test.go::test::TestShutdownDefersCloseAfterInputTimeout	missing	-	v2.2.0 shutdown input ownership, see plans/bubbletea-v2.2.0-update.md
+shutdown_input_test.go::test::TestShutdownInputFallbacks	missing	-	v2.2.0 shutdown input ownership, see plans/bubbletea-v2.2.0-update.md
+shutdown_input_test.go::test::TestShutdownWaitsForCancelableInput	missing	-	v2.2.0 shutdown input ownership, see plans/bubbletea-v2.2.0-update.md
+signals_test.go::test::TestHandleSignalsCatchesSecondSignalDuringShutdown	missing	-	v2.2.0 signal subscription through shutdown, see plans/bubbletea-v2.2.0-update.md
+tea_test.go::test::TestTeaRendererFlushPanic	missing	-	v2.2.0 Run write errors and renderer panics, see plans/bubbletea-v2.2.0-update.md
+tea_test.go::test::TestTeaRunReturnsPrintWriteError	missing	-	v2.2.0 Run write errors and renderer panics, see plans/bubbletea-v2.2.0-update.md
+tea_test.go::test::TestTeaRunReturnsWriteError	missing	-	v2.2.0 Run write errors and renderer panics, see plans/bubbletea-v2.2.0-update.md
+tea_test.go::test::TestTeaRunWriteErrorDoesNotCarryOver	missing	-	v2.2.0 Run write errors and renderer panics, see plans/bubbletea-v2.2.0-update.md
+tty_drain_test.go::test::TestCursedRendererReportsQueries	missing	-	v2.2.0 terminal query drain, see plans/bubbletea-v2.2.0-update.md
+tty_drain_test.go::test::TestDrainQueryReplies	missing	-	v2.2.0 terminal query drain, see plans/bubbletea-v2.2.0-update.md
+tty_drain_test.go::test::TestDrainQueryRepliesNoPendingQuery	missing	-	v2.2.0 terminal query drain, see plans/bubbletea-v2.2.0-update.md
+tty_drain_test.go::test::TestDrainQueryRepliesOldQuery	missing	-	v2.2.0 terminal query drain, see plans/bubbletea-v2.2.0-update.md
+tty_drain_test.go::test::TestReleaseTerminalDeliversQueryReplies	missing	-	v2.2.0 terminal query drain, see plans/bubbletea-v2.2.0-update.md
+tty_drain_test.go::test::TestShutdownDrainsQueryReplies	missing	-	v2.2.0 terminal query drain, see plans/bubbletea-v2.2.0-update.md

@@ -6,8 +6,9 @@
 > Do not re-derive state from git.
 
 Crystal port of Go's [Bubble Tea](https://github.com/charmbracelet/bubbletea)
-TUI framework, vendored at `vendor/bubbletea` (release `v2.1.2`, commit
-`38ddf5f58cfb4d14bfe607bcac5af502ab9ed6d6`; the previous baseline was `v2.1.0`).
+TUI framework, vendored at `vendor/bubbletea` (release `v2.2.0`, commit
+`f510168f189558d57c36ea990c4509c7ba9778f1`; the port itself implements `v2.1.2`
+until the [v2.2.0 update plan](plans/bubbletea-v2.2.0-update.md) lands).
 Example apps and their parity specs live in the `bubbletea-examples` submodule;
 `vendor/bubbles` (`v2.2.2`) is the widget upstream for future ports.
 `plans/parity.md`'s **Where we are** block is the source of truth for which
@@ -152,8 +153,8 @@ port: <feature name>
 - divergences, if any
 - gates: make format / make lint / make test results
 
-Upstream: charmbracelet/bubbletea v2.1.2
-(38ddf5f58cfb4d14bfe607bcac5af502ab9ed6d6)
+Upstream: charmbracelet/bubbletea v2.2.0
+(f510168f189558d57c36ea990c4509c7ba9778f1)
 ```
 
 Use `port:` for parity work. Non-porting changes (docs, tooling, CI) use

@@ -1,6 +1,6 @@
 ---
 upstream_repo: "github.com/charmbracelet/bubbletea"
-pinned_revision: "38ddf5f58cfb4d14bfe607bcac5af502ab9ed6d6"
+pinned_revision: "f510168f189558d57c36ea990c4509c7ba9778f1"
 import_mode: "submodule"
 upstream_submodule_path: "vendor/bubbletea"
 ---
@@ -13,9 +13,11 @@ explains the upstream tracking model.
 ## Upstream Source of Truth
 
 - **Repository**: `github.com/charmbracelet/bubbletea`
-- **Pinned revision**: `38ddf5f58cfb4d14bfe607bcac5af502ab9ed6d6` (`v2.1.2`;
-  previous baseline `v2.1.0` `f9df43c` — the port implements v2.1.2, see
-  [the update plan](../plans/bubbletea-v2.1.2-update.md))
+- **Pinned revision**: `f510168f189558d57c36ea990c4509c7ba9778f1` (`v2.2.0`;
+  previous baseline `v2.1.2` `38ddf5f` — the port implements v2.1.2 until the
+  [v2.2.0 update plan](../plans/bubbletea-v2.2.0-update.md) lands, which
+  replaced `v2.1.0` `f9df43c`, see
+  [the v2.1.2 update plan](../plans/bubbletea-v2.1.2-update.md))
 - **Import mode**: `submodule`
 - **Upstream path**: `vendor/bubbletea`
 
