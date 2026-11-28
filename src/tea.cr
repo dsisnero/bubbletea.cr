@@ -337,6 +337,10 @@ module Tea
     @msgs = Channel(Msg).new(1000) # Large buffer for high message volume
     @cmds = Channel(Cmd).new(1000) # Large buffer for high command volume
     @errs = Channel(Exception).new(1)
+    # First error writing to the output; guarded by @write_err_mutex. Reported
+    # from #run once the terminal is restored.
+    @write_err : Exception? = nil
+    @write_err_mutex = Mutex.new
     @finished = Channel(Nil).new
     @mutex = Mutex.new
     @shutdown_mutex = Mutex.new
@@ -405,6 +409,7 @@ module Tea
       if @ran_once
         @errs = Channel(Exception).new(1)
         @cmds = Channel(Cmd).new(1000)
+        @write_err_mutex.synchronize { @write_err = nil }
       end
       @ran_once = true
 
@@ -644,7 +649,7 @@ module Tea
             when WindowSizeRequestMsg
               spawn { check_resize }
             when PrintLineMsg
-              @renderer.try(&.insert_above(msg.content))
+              keep_write_err(@renderer.try(&.insert_above(msg.content)))
             when ExecMsg
               exec(msg.cmd, msg.callback)
             when RawMsg
@@ -672,7 +677,9 @@ module Tea
         elsif @killed
           {model, ProgramKilledError.new("program was killed")}
         else
-          {model, nil}
+          # A failure to write to the output surfaces here, after the terminal
+          # has been restored.
+          {model, first_write_err}
         end
       rescue ex
         @running = false
@@ -993,15 +1000,38 @@ module Tea
     end
 
     # Flush writes the output buffer to the actual output
-    def flush
+    # flush writes the program's queued output and returns the write error, if
+    # any. The buffer is kept on failure so the error is the one reported and
+    # nothing is silently dropped.
+    def flush : Exception?
       @mutex.synchronize do
-        return if @output_buf.size == 0
-        if output = @output
-          output.write(@output_buf.to_slice)
-          output.flush
+        if @output_buf.size > 0
+          if output = @output
+            output.write(@output_buf.to_slice)
+            output.flush
+          end
+          @output_buf.clear
         end
-        @output_buf.clear
+        nil
       end
+    rescue ex
+      ex
+    end
+
+    # keep_write_err remembers +err+ as the error to return from #run if it is
+    # the first error writing to the output. Later errors are dropped so they do
+    # not hide the first one.
+    private def keep_write_err(err : Exception?)
+      return unless err
+
+      @write_err_mutex.synchronize do
+        @write_err ||= err
+      end
+    end
+
+    # first_write_err returns the first error kept by #keep_write_err.
+    private def first_write_err : Exception?
+      @write_err_mutex.synchronize { @write_err }
     end
 
     # Shutdown performs cleanup and restores terminal state
@@ -1085,11 +1115,7 @@ module Tea
         renderer.reset if reset
       end
 
-      begin
-        flush if reset
-      rescue ex
-        return ex
-      end
+      keep_write_err(flush) if reset
 
       restore_input
     end
@@ -1267,8 +1293,9 @@ module Tea
     # this one to exit (see #stop_renderer), and this fiber can only exit once
     # the tick returns.
     private def flush_frame(renderer : Renderer) : Bool?
-      flush
-      drew, _err = renderer.flush(false)
+      keep_write_err(flush)
+      drew, err = renderer.flush(false)
+      keep_write_err(err)
       drew
     rescue ex
       raise ex if @disable_catch_panics
@@ -1304,8 +1331,10 @@ module Tea
           end
           @renderer_exited = nil
         end
-        renderer.flush(true) unless kill
-        renderer.close
+        unless kill
+          keep_write_err(renderer.flush(true)[1])
+        end
+        keep_write_err(renderer.close)
       end
     end
 

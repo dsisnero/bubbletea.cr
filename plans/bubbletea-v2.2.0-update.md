@@ -46,7 +46,14 @@ the v2.1.2 tree.
   `cancelReader`/`readLoopDone` fields with `testing/synctest`, and the port
   keeps those fields private, so the invariants live in `shutdown_input` and are
   exercised end to end by the canceled-input spec.
-- [ ] `9c65983` (#1879) — return write errors from `Program.Run`
+- [x] `9c65983` (#1879) — `Program#flush` returns the write error instead of
+  raising, `keep_write_err`/`first_write_err` remember the first one, and `run`
+  reports it once the terminal is restored. Kept at every output write path:
+  the queued-output flush, the renderer frame flush, `insertAbove` prints,
+  `stop_renderer`'s final flush/close, `restore_terminal_state`, and
+  `release_terminal`. The per-run error is cleared when a run starts again.
+  `TestTeaRunReturnsWriteError`, `TestTeaRunWriteErrorDoesNotCarryOver` and
+  `TestTeaRunReturnsPrintWriteError` → `spec/tea_spec.cr`.
 - [ ] `b681f23` (#1741) — flush the queued view before `insertAbove`
 - [ ] `585149e` (#1894) — drain terminal query replies before release
 - [ ] `b78ae0e` (#1905) — `ansi` bump (local pin is `e1d4aff`, which carries

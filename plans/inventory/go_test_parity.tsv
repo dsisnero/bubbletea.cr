@@ -85,9 +85,9 @@ shutdown_input_test.go::test::TestShutdownInputFallbacks	skipped	-	Go-only white
 shutdown_input_test.go::test::TestShutdownWaitsForCancelableInput	skipped	-	Go-only white-box test over unexported cancelReader/readLoopDone with testing/synctest; the port keeps them private and shutdown_input implements the bounded wait, exercised end-to-end by TestProgramCanceledInput
 signals_test.go::test::TestHandleSignalsCatchesSecondSignalDuringShutdown	ported	spec/tea_spec.cr	"v2.2.0 SIGINT trap stays installed until Run returns; surviving the second signal is the assertion"
 tea_test.go::test::TestTeaRendererFlushPanic	ported	spec/tea_spec.cr	"v2.2.0 renderer exception in the ticker fiber restores the terminal; port wraps the panic in ProgramKilledError"
-tea_test.go::test::TestTeaRunReturnsPrintWriteError	missing	-	v2.2.0 Run write errors and renderer panics, see plans/bubbletea-v2.2.0-update.md
-tea_test.go::test::TestTeaRunReturnsWriteError	missing	-	v2.2.0 Run write errors and renderer panics, see plans/bubbletea-v2.2.0-update.md
-tea_test.go::test::TestTeaRunWriteErrorDoesNotCarryOver	missing	-	v2.2.0 Run write errors and renderer panics, see plans/bubbletea-v2.2.0-update.md
+tea_test.go::test::TestTeaRunReturnsPrintWriteError	ported	spec/tea_spec.cr	"v2.2.0 a failed print above the program is reported as a write error"
+tea_test.go::test::TestTeaRunReturnsWriteError	ported	spec/tea_spec.cr	"v2.2.0 first output write error is returned from run and is not a killed program"
+tea_test.go::test::TestTeaRunWriteErrorDoesNotCarryOver	ported	spec/tea_spec.cr	"v2.2.0 a write error belongs to its run: the next run starts clean (one-shot failing writer, same program)"
 tty_drain_test.go::test::TestCursedRendererReportsQueries	missing	-	v2.2.0 terminal query drain, see plans/bubbletea-v2.2.0-update.md
 tty_drain_test.go::test::TestDrainQueryReplies	missing	-	v2.2.0 terminal query drain, see plans/bubbletea-v2.2.0-update.md
 tty_drain_test.go::test::TestDrainQueryRepliesNoPendingQuery	missing	-	v2.2.0 terminal query drain, see plans/bubbletea-v2.2.0-update.md

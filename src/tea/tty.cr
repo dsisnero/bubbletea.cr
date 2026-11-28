@@ -88,8 +88,8 @@ module Tea
 
     # Restore terminal to original state
     def restore_terminal_state : Exception?
-      # Flush queued commands
-      flush rescue nil
+      # Flush queued commands; a write failure is reported from Run.
+      keep_write_err(flush)
 
       # Restore input
       if err = restore_input

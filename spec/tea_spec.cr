@@ -211,6 +211,72 @@ class SlowOutput < IO::Memory
   end
 end
 
+# Fails every write, like Go's failWriter (upstream 9c65983).
+class FailWriter < IO::Memory
+  def write(slice : Bytes) : Nil
+    raise IO::Error.new("disk full")
+  end
+end
+
+# Fails the first write and succeeds after that, so one program can be run
+# twice: the failed run, then a working one.
+class OnceFailWriter < IO::Memory
+  @failed = false
+
+  def write(slice : Bytes) : Nil
+    unless @failed
+      @failed = true
+      raise IO::Error.new("disk full")
+    end
+
+    super
+  end
+end
+
+# Fails only the writes that print a line above the program (Go's
+# printFailWriter).
+class PrintFailWriter < IO::Memory
+  def write(slice : Bytes) : Nil
+    raise IO::Error.new("broken pipe") if String.new(slice).includes?("printed line")
+
+    super
+  end
+end
+
+# Draws a line and quits as soon as it starts (Go's helloQuitModel).
+class HelloQuitModel
+  include Tea::Model
+
+  def init : Tea::Cmd?
+    Tea.quit
+  end
+
+  def update(msg : Tea::Msg) : Tuple(Tea::Model, Tea::Cmd?)
+    {self, nil}
+  end
+
+  def view : Tea::View
+    Tea::View.new("hello")
+  end
+end
+
+# Prints a line above the program and quits (Go's print-error test model).
+class PrintQuitModel
+  include Tea::Model
+
+  def init : Tea::Cmd?
+    -> : Tea::Msg? { Tea::SequenceMsg.new([Tea.println("printed line"), Tea.quit]) }
+  end
+
+  def update(msg : Tea::Msg) : Tuple(Tea::Model, Tea::Cmd?)
+    {self, nil}
+  end
+
+  def view : Tea::View
+    Tea::View.new("hello")
+  end
+end
+
 # Renders once and then keeps running until something interrupts it.
 class SignalModel
   include Tea::Model
@@ -408,6 +474,69 @@ describe "Tea" do
       end
 
       result.should be_a(Tea::InterruptedError)
+    end
+  end
+
+  describe "write errors" do
+    # Port of Go test TestTeaRunReturnsWriteError (upstream 9c65983): a failed
+    # write to the output is returned from Run, and it is not a killed program.
+    it "returns the output write error from run" do
+      context = Tea::ExecutionContext.new
+      program = Tea.new_program(
+        TestModel.new,
+        Tea.with_context(context),
+        Tea.with_input(IO::Memory.new("q")),
+        Tea.with_output(FailWriter.new),
+      )
+
+      result = Channel(Exception?).new(1)
+      spawn { result.send(program.run[1]) }
+
+      run_err = select
+      when err = result.receive
+        err
+      when timeout(5.seconds)
+        context.cancel
+        fail "run did not return"
+      end
+
+      run_err.should be_a(IO::Error)
+      run_err.not_nil!.to_s.should contain("disk full")
+    end
+
+    # Port of Go test TestTeaRunWriteErrorDoesNotCarryOver: a write error belongs
+    # to the run it happened in, so running the program again with a working
+    # output returns no error and writes the view.
+    it "does not carry a write error into the next run" do
+      output = OnceFailWriter.new
+      program = Tea.new_program(
+        HelloQuitModel.new,
+        Tea.with_input(nil),
+        Tea.with_output(output),
+        Tea.with_window_size(80, 24),
+      )
+
+      _, first = program.run
+      first.should_not be_nil
+      first.not_nil!.to_s.should contain("disk full")
+
+      # The error belonged to the first run: the second one starts clean.
+      _, second = program.run
+      second.should be_nil
+    end
+
+    # Port of Go test TestTeaRunReturnsPrintWriteError: failing to print a line
+    # above the program is a write error too.
+    it "returns the write error from a printed line" do
+      program = Tea.new_program(
+        PrintQuitModel.new,
+        Tea.with_input(nil),
+        Tea.with_output(PrintFailWriter.new),
+      )
+
+      _, run_err = program.run
+      run_err.should be_a(IO::Error)
+      run_err.not_nil!.to_s.should contain("broken pipe")
     end
   end
 
