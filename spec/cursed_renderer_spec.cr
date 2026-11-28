@@ -237,6 +237,73 @@ describe Tea::CursedRenderer do
     end
   end
 
+  describe "colors" do
+    # Port of Go test TestCursedRenderer_viewColorChanges (upstream 7ab4335,
+    # v2.2.0): a color is compared by value, so the same color doesn't redraw
+    # the view, a different color redraws it with the new sequence, and nil
+    # resets it.
+    #
+    # Go also asserts that the same color built as a different `color.Color`
+    # implementation doesn't redraw. Crystal has one color type
+    # (`Colorful::Color`), so the equivalent arm builds the same value another
+    # way.
+    it "redraws only when the color changes" do
+      red = Colorful::Color.hex("#ff0000")
+      blue = Colorful::Color.hex("#0000ff")
+
+      cases = [
+        {"foreground", ->(c : Colorful::Color?) {
+          v = Tea::View.new("hello")
+          v.foreground_color = c
+          v
+        }, "10", "110"},
+        {"background", ->(c : Colorful::Color?) {
+          v = Tea::View.new("hello")
+          v.background_color = c
+          v
+        }, "11", "111"},
+        {"cursor", ->(c : Colorful::Color?) {
+          v = Tea::View.new("hello")
+          v.cursor = Tea::Cursor.new(color: c)
+          v
+        }, "12", "112"},
+      ]
+
+      cases.each do |name, build, code, reset|
+        output = IO::Memory.new
+        renderer = new_test_renderer(output)
+        renderer.start
+
+        render = ->(c : Colorful::Color?) do
+          # View is a struct: let the builder mutate it, not this scope.
+          renderer.render(build.call(c))
+          drew, err = renderer.flush(false)
+          raise err if err
+          drew
+        end
+
+        render.call(red)
+        output.to_s.should contain("\e]#{code};#ff0000\a"), name
+
+        output.clear
+        render.call(red).should be_false, name
+        output.to_s.should eq(""), name
+
+        # The same color built differently is the same value.
+        output.clear
+        render.call(Colorful::Color.new(1.0, 0.0, 0.0)).should be_false, name
+        output.to_s.should eq(""), name
+
+        render.call(blue)
+        output.to_s.should contain("\e]#{code};#0000ff\a"), name
+
+        output.clear
+        render.call(nil)
+        output.to_s.should contain("\e]#{reset}\a"), name
+      end
+    end
+  end
+
   describe "unicode mode" do
     it "enables unicode mode for grapheme widths" do
       # Port of Go test TestCursedRendererEnablesUnicodeModeForGraphemeWidth.

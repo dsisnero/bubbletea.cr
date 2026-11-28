@@ -73,8 +73,8 @@ tty_test.go::test::TestProgramNonTTYDimensions	ported	spec/tty_spec.cr	non-tty o
 cursed_renderer_test.go::test::TestCursedRenderer_insertAboveAfterLeavingAltScreen	missing	-	v2.2.0 insertAbove flush and color comparison, see plans/bubbletea-v2.2.0-update.md
 cursed_renderer_test.go::test::TestCursedRenderer_insertAboveBeforeEnteringAltScreen	missing	-	v2.2.0 insertAbove flush and color comparison, see plans/bubbletea-v2.2.0-update.md
 cursed_renderer_test.go::test::TestCursedRenderer_insertAboveFlushesQueuedView	missing	-	v2.2.0 insertAbove flush and color comparison, see plans/bubbletea-v2.2.0-update.md
-cursed_renderer_test.go::test::TestCursedRenderer_uncomparableViewColors	missing	-	v2.2.0 insertAbove flush and color comparison, see plans/bubbletea-v2.2.0-update.md
-cursed_renderer_test.go::test::TestCursedRenderer_viewColorChanges	missing	-	v2.2.0 insertAbove flush and color comparison, see plans/bubbletea-v2.2.0-update.md
+cursed_renderer_test.go::test::TestCursedRenderer_uncomparableViewColors	skipped	-	Crystal has one color type (Colorful::Color, three floats), so uncomparable color values cannot exist and the panic path has no counterpart; the redraw decision it exercises is covered by TestCursedRenderer_viewColorChanges
+cursed_renderer_test.go::test::TestCursedRenderer_viewColorChanges	ported	spec/cursed_renderer_spec.cr	"v2.2.0 colors compared by value; the same color does not redraw, nil resets"
 programresume_test.go::test::TestCursedRenderer_programResume	missing	-	v2.2.0 Program Resume Protocol (OSC 7577), see plans/bubbletea-v2.2.0-update.md
 programresume_test.go::test::TestCursedRenderer_programResumeWithoutToken	missing	-	v2.2.0 Program Resume Protocol (OSC 7577), see plans/bubbletea-v2.2.0-update.md
 programresume_test.go::test::TestExecProcessProgramResumeToken	missing	-	v2.2.0 Program Resume Protocol (OSC 7577), see plans/bubbletea-v2.2.0-update.md
@@ -84,7 +84,7 @@ shutdown_input_test.go::test::TestShutdownDefersCloseAfterInputTimeout	missing	-
 shutdown_input_test.go::test::TestShutdownInputFallbacks	missing	-	v2.2.0 shutdown input ownership, see plans/bubbletea-v2.2.0-update.md
 shutdown_input_test.go::test::TestShutdownWaitsForCancelableInput	missing	-	v2.2.0 shutdown input ownership, see plans/bubbletea-v2.2.0-update.md
 signals_test.go::test::TestHandleSignalsCatchesSecondSignalDuringShutdown	missing	-	v2.2.0 signal subscription through shutdown, see plans/bubbletea-v2.2.0-update.md
-tea_test.go::test::TestTeaRendererFlushPanic	missing	-	v2.2.0 Run write errors and renderer panics, see plans/bubbletea-v2.2.0-update.md
+tea_test.go::test::TestTeaRendererFlushPanic	ported	spec/tea_spec.cr	"v2.2.0 renderer exception in the ticker fiber restores the terminal; port wraps the panic in ProgramKilledError"
 tea_test.go::test::TestTeaRunReturnsPrintWriteError	missing	-	v2.2.0 Run write errors and renderer panics, see plans/bubbletea-v2.2.0-update.md
 tea_test.go::test::TestTeaRunReturnsWriteError	missing	-	v2.2.0 Run write errors and renderer panics, see plans/bubbletea-v2.2.0-update.md
 tea_test.go::test::TestTeaRunWriteErrorDoesNotCarryOver	missing	-	v2.2.0 Run write errors and renderer panics, see plans/bubbletea-v2.2.0-update.md

@@ -1182,79 +1182,98 @@ module Tea
       # Our send is buffered, so it pairs with this exit signal instead.
       exited = Channel(Nil).new(1)
       @renderer_exited = exited
-      interval = (1.0 / @fps).seconds
-      # Stop ticking after about half a second of frames with nothing to draw.
-      idle_frames = {@fps // 2, 1}.max
 
       renderer.start
 
       spawn do
-        # Go uses time.NewTicker, which keeps a fixed schedule: work done in a
-        # tick does not push the next tick back, and missed ticks are dropped
-        # rather than replayed. A plain `timeout(interval)` loop drifts by the
-        # work time, which changed the number of repaints an example emits.
-        # Each run of the renderer gets its own deadline, so a fiber that is
-        # still exiting cannot reschedule the next one.
-        next_flush = Time.instant + interval
-        idle = 0       # consecutive frames with nothing to draw
-        parked = false # whether the ticker is stopped
-        last = Time.instant
+        render_loop(renderer, done)
+      ensure
+        exited.send(nil) rescue nil
+      end
+    end
 
-        begin
-          loop do
-            if parked
-              # Nothing is changing: sleep until something wakes us.
-              select
-              when done.receive
-                break
-              when @renderer_wake.receive
-                # Resume on the same frame boundaries as if the ticker had
-                # never stopped, so frames are drawn exactly when they would
-                # have been.
-                parked = false
-                next_flush = next_tick_after(last, interval)
-              end
-            else
-              now = Time.instant
-              wait = next_flush - now
-              wait = 0.seconds if wait.negative?
+    # render_loop draws frames until +done+ receives or the renderer raises.
+    #
+    # Go uses time.NewTicker, which keeps a fixed schedule: work done in a tick
+    # does not push the next tick back, and missed ticks are dropped rather than
+    # replayed. A plain `timeout(interval)` loop drifts by the work time, which
+    # changed the number of repaints an example emits. Each run of the renderer
+    # gets its own deadline, so a fiber that is still exiting cannot reschedule
+    # the next one.
+    private def render_loop(renderer : Renderer, done : Channel(Nil)) : Nil
+      interval = (1.0 / @fps).seconds
+      # Stop ticking after about half a second of frames with nothing to draw.
+      idle_frames = {@fps // 2, 1}.max
+      next_flush = Time.instant + interval
+      idle = 0       # consecutive frames with nothing to draw
+      parked = false # whether the ticker is stopped
+      last = Time.instant
 
-              select
-              when done.receive
-                break
-              when @renderer_wake.receive
-                # Already ticking; the next frame will pick the work up.
-                next
-              when timeout(wait)
-                last = next_flush
+      loop do
+        if parked
+          # Nothing is changing: sleep until something wakes us.
+          select
+          when done.receive
+            return
+          when @renderer_wake.receive
+            # Resume on the same frame boundaries as if the ticker had never
+            # stopped, so frames are drawn exactly when they would have been.
+            parked = false
+            next_flush = next_tick_after(last, interval)
+          end
+        else
+          now = Time.instant
+          wait = next_flush - now
+          wait = 0.seconds if wait.negative?
 
-                # Nothing is changing for long enough: stop waking up every
-                # frame until there is something to draw, see #wake_renderer.
-                idle = render_tick(renderer, idle)
-                parked = true if idle >= idle_frames
+          select
+          when done.receive
+            return
+          when @renderer_wake.receive
+            # Already ticking; the next frame will pick the work up.
+            next
+          when timeout(wait)
+            last = next_flush
 
-                next_flush += interval
-                now = Time.instant
-                if next_flush <= now
-                  # Behind schedule: reschedule from now and drop the missed
-                  # ticks, as Go's ticker does.
-                  next_flush = now + interval
-                end
-              end
+            if (drew = flush_frame(renderer)).nil?
+              # The renderer raised and the program is shutting down. Stop
+              # drawing; the caller reports this fiber's exit.
+              return
+            end
+
+            # Nothing is changing for long enough: stop waking up every frame
+            # until there is something to draw, see #wake_renderer.
+            idle = drew ? 0 : idle + 1
+            parked = true if idle >= idle_frames
+
+            next_flush += interval
+            now = Time.instant
+            if next_flush <= now
+              # Behind schedule: reschedule from now and drop the missed ticks,
+              # as Go's ticker does.
+              next_flush = now + interval
             end
           end
-        ensure
-          exited.send(nil) rescue nil
         end
       end
     end
 
-    # render_tick writes the program's queued output and the renderer's pending
-    # frame, and returns the number of consecutive frames with nothing drawn.
-    private def render_tick(renderer : Renderer, idle : Int32) : Int32
+    # flush_frame writes the program's queued output and the renderer's pending
+    # frame, and reports whether a frame was drawn.
+    #
+    # It returns nil when the renderer raised, in which case the program is
+    # already shutting down: shutdown runs on another fiber because it waits for
+    # this one to exit (see #stop_renderer), and this fiber can only exit once
+    # the tick returns.
+    private def flush_frame(renderer : Renderer) : Bool?
       flush
       drew, _err = renderer.flush(false)
-      drew ? 0 : idle + 1
+      drew
+    rescue ex
+      raise ex if @disable_catch_panics
+
+      spawn handle_runtime_exception(ex)
+      nil
     end
 
     # next_tick_after returns the first frame boundary after now, given that the

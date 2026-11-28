@@ -502,7 +502,7 @@ module Tea
           {view.background_color, lbg, Ansi::ResetBackgroundColor, ->(hex : String) { Ansi.set_background_color(hex) }},
         ].each do |entry|
           new_color, old_color, reset_seq, setter = entry
-          next if new_color == old_color
+          next if color_equal(new_color, old_color)
 
           if new_color.nil?
             @scr.write_string(reset_seq)
@@ -842,6 +842,25 @@ module Tea
       @scr.write_string(seq) unless seq.empty?
     end
 
+    # Returns whether two colors are equal. A nil color stays distinct from any
+    # other color so that resetting a color still works.
+    #
+    # Go needs a helper here because `color.Color` is an interface, and
+    # comparing two values whose dynamic type is uncomparable (a struct holding
+    # a slice) panics; it compares RGBA instead. Crystal has one color type,
+    # `Colorful::Color`, a three-float struct whose structural `==` is the same
+    # comparison (and cannot panic), so this delegates to it.
+    #
+    # `rgb255` is deliberately *not* used: it rounds to the 8-bit value written
+    # to the terminal, which would treat two colors Go reports as different as
+    # equal and change the number of frames drawn.
+    private def color_equal(a : Colorful::Color?, b : Colorful::Color?) : Bool
+      if a.nil? || b.nil?
+        return a.nil? && b.nil?
+      end
+      a == b
+    end
+
     private def view_equals(a : View?, b : View) : Bool
       return false unless a
 
@@ -851,8 +870,8 @@ module Tea
       return false if a.report_focus? != b.report_focus?
       return false if a.mouse_mode != b.mouse_mode
       return false if a.window_title != b.window_title
-      return false if a.foreground_color != b.foreground_color
-      return false if a.background_color != b.background_color
+      return false if !color_equal(a.foreground_color, b.foreground_color)
+      return false if !color_equal(a.background_color, b.background_color)
       return false if !program_status_equals(a.program_status, b.program_status)
       return false if a.keyboard_enhancements != b.keyboard_enhancements
 
@@ -867,7 +886,7 @@ module Tea
           return false if a_cursor.y != b_cursor.y
           return false if a_cursor.style != b_cursor.style
           return false if a_cursor.visible? != b_cursor.visible?
-          return false if a_cursor.color != b_cursor.color
+          return false if !color_equal(a_cursor.color, b_cursor.color)
         end
       end
 

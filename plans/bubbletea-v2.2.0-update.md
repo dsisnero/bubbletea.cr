@@ -14,10 +14,28 @@ every curated ledger row were built against
 
 **Bumped, not ported (2026-11-28).** The submodule points at `v2.2.0` and the
 ledgers are re-based to it, so the parity gates track the new pin. The Crystal
-port still implements **v2.1.2**: none of the 8 functional commits below is
-ported, the 24 new upstream tests are `missing` rows in
-`plans/inventory/go_test_parity.tsv`, and the example goldens are still the ones
-generated from the v2.1.2 tree.
+port still implements **v2.1.2** plus the v2.2.0 work landed so far (see
+**Ported so far** below): the example goldens are still the ones generated from
+the v2.1.2 tree.
+
+### Ported so far
+
+- [x] `7ab4335` (#1852) — colors compared by value (`color_equal`) and a
+  renderer exception in the ticker fiber recovering into a program shutdown.
+  `TestCursedRenderer_viewColorChanges` → `spec/cursed_renderer_spec.cr`,
+  `TestTeaRendererFlushPanic` → `spec/tea_spec.cr`.
+  `TestCursedRenderer_uncomparableViewColors` is `skipped`: Crystal has one
+  color type (`Colorful::Color`, three floats), so uncomparable color values
+  cannot exist; the redraw decision it exercises is covered by the
+  view-color-changes spec.
+- [ ] `7dd9c4c` (#1853) — keep the signal subscription alive through shutdown
+- [ ] `bc55190` (#1876) — synchronise cancelled input cleanup
+- [ ] `9c65983` (#1879) — return write errors from `Program.Run`
+- [ ] `b681f23` (#1741) — flush the queued view before `insertAbove`
+- [ ] `585149e` (#1894) — drain terminal query replies before release
+- [ ] `b78ae0e` (#1905) — `ansi` bump (local pin is `e1d4aff`, which carries
+  OSC 7577; nothing to change in `src/`)
+- [ ] `bb45cb6` (#1908) — Program Resume Protocol (OSC 7577)
 
 What this bump did:
 
@@ -32,13 +50,12 @@ What this bump did:
 - `make format`, `make lint`, `make test` and `make check-parity` are green on
   the bump alone (`PARITY_DISCOVERY_BACKEND=regex`).
 
-**Blocker for half the release.** The Program Resume Protocol (OSC 7577) types
-live in `x/ansi`, which upstream bumped `v0.11.9 → v0.12.0` in this release. The
-Crystal `ansi` shard pinned here (`bd66c99`, `0.1.0`) has the Program **Status**
-Protocol (OSC 7501) but no `ProgramResume`, `SetProgramResume`,
-`ClearProgramResume` or `ProgramResumeTokenEnv`. Porting OSC 7577 into
-`dsisnero/ansi` (and bumping this shard's pin) is a prerequisite for the
-`bb45cb6` work.
+**Resolved dependency.** The Program Resume Protocol (OSC 7577) types live in
+`x/ansi`, which upstream bumped `v0.11.9 → v0.12.0` in this release. The Crystal
+`ansi` shard now carries the same protocol (`Ansi::ProgramResume`,
+`Ansi.set_program_resume`, `Ansi.clear_program_resume`,
+`Ansi::ProgramResumeTokenEnv`) and this repository's local pin is `e1d4aff`
+(gitignored lockfile), so `bb45cb6` is unblocked.
 
 ## Release scope
 
@@ -95,10 +112,9 @@ Already in `plans/inventory/go_test_parity.tsv` as `missing`; flip each row to
    `cancel_reader` ownership, the signal traps). Never add a second
    implementation beside one that already behaves correctly; record a
    divergence if the Crystal structure makes Go's shape impossible.
-2. **Unblock OSC 7577 in `ansi` first.** Port `x/ansi` v0.12.0's resume
-   protocol (types, `SetProgramResume`/`ClearProgramResume` encoders,
-   `ProgramResumeTokenEnv`), release the shard, then bump this repository's
-   `ansi` pin. Until then `programresume.go` and `bb45cb6` stay `missing`.
+2. ~~**Unblock OSC 7577 in `ansi` first.**~~ **Done** — the shard carries the
+   resume protocol and the local pin is `e1d4aff`. `programresume.go` is now
+   blocked only on the `tea` side (`bb45cb6`).
 3. **Port the behaviour commits in release order**, each with its upstream
    tests: `7ab4335` (color comparison) → `7dd9c4c` (signal lifetime) →
    `bc55190` (input ownership) → `9c65983` (write errors from `Run`) →

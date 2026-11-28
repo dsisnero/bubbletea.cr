@@ -188,6 +188,16 @@ class InitialWindowSizeModel
   end
 end
 
+# Raises on every non-closing flush, simulating a renderer that crashes inside
+# the ticker fiber started by Program#start_renderer (Go's flushPanicRenderer).
+class FlushPanicRenderer < Tea::NilRenderer
+  def flush(closing : Bool) : Tuple(Bool, Exception?)
+    raise "flushPanicRenderer" unless closing
+
+    {false, nil}
+  end
+end
+
 private def new_noninteractive_program(model : Tea::Model, ctx : Tea::ExecutionContext) : Tea::Program
   Tea.new_program(
     model,
@@ -763,6 +773,27 @@ describe "Tea" do
         end
         program.send(PanicMsg.new)
       end
+
+      _, err = program.run
+
+      err.should be_a(Tea::ProgramKilledError)
+      err.not_nil!.cause.should be_a(Tea::ProgramPanicError)
+    end
+
+    # Port of Go test TestTeaRendererFlushPanic (upstream 7ab4335, v2.2.0,
+    # issue #1848): a renderer that panics inside the ticker fiber must restore
+    # the terminal and stop the program instead of crashing it. Go returns
+    # errors.Join(ErrProgramPanic, ErrProgramKilled); the port wraps the panic
+    # error in the killed error everywhere else, so it does here too.
+    it "restores the terminal when the renderer raises in the ticker" do
+      program = Tea.new_program(
+        TestModel.new,
+        Tea.with_input(IO::Memory.new("")),
+        Tea.with_output(IO::Memory.new),
+        Tea.with_fps(120),
+        Tea.without_signals,
+      )
+      program.renderer = FlushPanicRenderer.new
 
       _, err = program.run
 
